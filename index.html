@@ -42,6 +42,21 @@ dialog:has(.movements){width:min(95vw,680px)}
 .map .square[style*="--stock"]:not(.here):not(button){background:color-mix(in srgb,var(--stock) 14%,white)}
 @media(max-width:680px){.movements{grid-template-columns:1fr}.movements .choice{font-size:16px}.movements .choice small{font-size:13px}}
 @media(max-width:460px){.pairs button{font-size:14px;padding-inline:6px}.pairs .tile:after{display:none}.pairs .choice small{font-size:11px}}
+
+.manual{display:flex;align-items:center;justify-content:space-between;border:1px solid #bec9c1;border-radius:11px;padding:7px 9px;gap:6px;container-type:inline-size}
+.manual.mint{background:#dff8e5;border-color:#76c799}
+.manualPick,.stepper button{border:0;background:transparent;color:var(--g);min-height:44px}
+.manualPick{flex:1;text-align:left;padding:5px 4px;white-space:nowrap}
+.manualPick[aria-pressed=true]:before{content:'✓';margin-right:.5em;font-weight:900}
+.stepper{display:flex;align-items:stretch;overflow:hidden;background:white;border-radius:13px;border:1px solid #aebfb4;flex:0 1 232px;min-width:0}
+.stepper button{flex:0 0 46px;border-radius:0;font-size:1.55em;padding:0}
+.stepper button:disabled{background:white!important;color:#82948a!important}
+.amount{display:flex;align-items:center;justify-content:center;gap:3px;flex:1;min-width:0;color:#14251e;font-weight:700;border-inline:1px solid #cdd9d0;cursor:text}
+.amount:focus-within{box-shadow:inset 0 0 0 2px var(--g)}
+#custom{outline:none;padding:0;border:0;border-radius:0;text-align:center;min-width:1.3ch;max-width:100%;font-size:max(16px,1em);font-weight:700}
+@container (max-width:370px){.manualPick{font-size:14px}.stepper{flex-basis:190px}.stepper button{flex-basis:42px}.amount{font-size:14px}}
+@container (max-width:300px){.manualPick[aria-pressed=true]:before{display:none}.manualPick{padding-inline:0}.stepper button{flex-basis:38px}.amount{gap:1px}}
+@container (max-width:250px){#unit{display:none}}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -170,25 +185,44 @@ let cash=p.q[i]*low[i];p.cash+=cash;done('Sell all · '+arrow(d)+' · '+p.q[i]+'
 }else{
 let div=fee[s]*p.q[s];p.cash+=div
 if(div)log(N[s]+' · '+money(div)+' Dividende',div)
-g.action={type:'buy',stock:s,div,limit:entrance(k),mode:0,custom:1}
+g.action={type:'buy',stock:s,div,limit:entrance(k),mode:2,custom:1}
 }}
 function limits(){
 let a=g.action,p=player(),r=rates()[a.stock],cap=a.limit?1:Infinity
 return [Math.max(0,Math.min(cap,Math.floor((p.cash-10*sum(p.q))/(r+10)))),Math.min(cap,Math.floor(p.cash/r)),a.custom]}
-function mode(m,n){let a=g.action;a.mode=m;if(n!=null)a.custom=Math.max(0,n);save();purchase()}
+function mode(m,n){let a=g.action;a.mode=m;if(n!=null)a.custom=Math.max(1,n);save();purchase()}
 function purchase(){
 let a=g.action,i=a.stock,r=rates()[i],p=player(),[safe,all,custom]=limits(),short=(sum(p.q)+all)*10+all*r-p.cash
 $('#purchase').innerHTML=`<div class="label">Aktives Feld</div><div class="row"><h2 class="big">${dot(i)}</h2><b>${money(r)} / Aktie</b></div><small>${money(fee[i])} je vorhandener Aktie · ${money(a.div)} gutgeschrieben</small>
 ${a.limit?'<b>Aktionärsversammlung · maximal eine Aktie</b>':''}
 ${btn('♢　Maximum mit Broker Fee ('+safe+')','mode(0)','choice '+(a.mode===0?'mint':''))}
 ${btn((short>0?'⚠　':'')+'All In ('+all+')'+(short>0?'<small>Für die Broker Fee fehlen '+money(short)+'.</small>':''),'mode(1)','choice '+(short>0?'warn ':'')+(a.mode===1?'active':''))}
-<div class="row">${btn('Individuell (<span id="customLabel">'+custom+'</span>)','mode(2)','sm '+(a.mode===2?'mint':''))}${btn('−','mode(2,g.action.custom-1)')}<input id="custom" ${a.limit?'max="1"':''} aria-label="Stückzahl" type="number" min="0" inputmode="numeric" value="${custom}" oninput="customInput(this)" style="max-width:95px">${btn('+','mode(2,g.action.custom+1)','',a.limit&&custom>=1)}</div>
+<div class="manual ${a.mode===2?'mint':''}">
+<button type="button" class="manualPick" aria-pressed="${a.mode===2}" onclick="mode(2)">Individuell</button>
+<div class="stepper" role="group" aria-label="Individuelle Stückzahl">
+<button type="button" aria-label="Eine Aktie weniger" onclick="mode(2,g.action.custom-1)" ${custom<=1?'disabled':''}>−</button>
+<label class="amount"><input id="custom" aria-label="Stückzahl" inputmode="numeric" type="text" value="${custom}" style="width:${Math.max(1,String(custom).length)+0.4}ch" onfocus="this.select()" oninput="customInput(this)" onkeydown="if(event.key==='Enter')this.blur()"><span id="unit">${custom===1?'Aktie':'Aktien'}</span></label>
+<button type="button" aria-label="Eine Aktie mehr" onclick="mode(2,g.action.custom+1)" ${a.limit&&custom>=1?'disabled':''}>+</button>
+</div></div>
 <div class="stack" id="bill"></div>${btn('Ohne Kauf weiter','buy(true)','plain')}`;bill()}
-function customInput(el){let a=g.action;a.mode=2;a.custom=Number(el.value);if(a.limit)el.nextElementSibling.disabled=a.custom>=1;$('#customLabel').textContent=a.custom;$('#purchase').querySelectorAll('button').forEach((b,i)=>{b.classList.remove('mint','active');if(i===2)b.classList.add('mint')});save();bill()}
+function customInput(el){
+  const a=g.action,raw=el.value.trim()
+  a.mode=2
+  a.custom=/^[0-9]+$/.test(raw)&&Number.isSafeInteger(Number(raw))?Number(raw):0
+  el.style.width=(Math.max(1,raw.length)+0.4)+'ch'
+  $('#unit').textContent=a.custom===1?'Aktie':'Aktien'
+  const box=$('#purchase .manual')
+  box.classList.add('mint')
+  box.querySelector('.manualPick').setAttribute('aria-pressed','true')
+  box.querySelector('.stepper button:first-child').disabled=a.custom<=1
+  box.querySelector('.stepper button:last-child').disabled=a.limit&&a.custom>=1
+  $('#purchase').querySelectorAll(':scope > button.choice').forEach(b=>b.classList.remove('mint','active'))
+  save();bill()
+}
 function bill(){
 let a=g.action,p=player(),n=limits()[a.mode],cost=n*rates()[a.stock],rest=p.cash-cost,f=(sum(p.q)+n)*10
 let err=!Number.isSafeInteger(n)||n<0?'Bitte eine ganze Stückzahl eingeben.':rest<0?'Too broke to be greedy.<br><small>Dir fehlen '+money(-rest)+' für diesen Kauf.</small>':a.limit&&n>1?'Hier ist nur eine Aktie erlaubt.':''
-$('#bill').innerHTML=(err?'<div class="error"><b>'+err+'</b></div>':'')+row('Kaufpreis',money(cost))+row('Konto danach',money(rest))+row('Broker Fee für '+(sum(p.q)+n)+' Aktien',money(f))+row('Nach Broker Fee',money(rest-f))+btn(n+(n===1?' Aktie':' Aktien')+' kaufen','buy(false)','green',!!err||!n)
+$('#bill').innerHTML=(err?'<div class="error"><b>'+err+'</b></div>':'')+row('Kaufpreis',money(cost))+row('Konto danach',money(rest))+row('Broker Fee für '+(sum(p.q)+n)+' Aktien',money(f))+row('Nach Broker Fee',money(rest-f))+btn(n+(n===1?' Aktie':' Aktien')+' kaufen · '+money(cost),'buy(false)','green',!!err||!n)
 return !err&&n}
 function buy(skip){
 let a=g.action,p=player(),n=skip?0:bill();if(!skip&&(!n||(a.limit&&n>1)))return
