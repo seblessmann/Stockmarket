@@ -102,7 +102,7 @@ ${names.slice(0,count).map((n,i)=>`<div class="row" data-order="${i}"><b>${i+1}<
 <section class="stack"><h2>Spielmodus</h2>${[true,false].map(x=>btn((x===physical?'◉ ':'○ ')+(x?'Mit physischem Brett':'Ohne physisches Brett')+'<small>'+(x?'Ihr zieht auf dem Brett und tippt das Zielfeld an.':'Die App bewegt eure Figuren.')+'</small>','physical='+x+';setup()','choice '+(x===physical?'mint':''))).join('')}
 <hr><label><b>Digital würfeln</b><input type="checkbox" ${dice?'checked':''} onchange="dice=this.checked"></label><label><b>Spielziel in €</b><input style="width:48%" type="number" inputmode="numeric" min="1001" value="${target}" oninput="target=Number(this.value)"></label>
 <small>Der Spielstand bleibt in diesem Browser gespeichert.</small></section></div></div>
-<footer><div><small>Startkapital pro Person</small><h2>1.000 €</h2></div><div><small>Marktindex</small><h2>25 / 50</h2></div>${btn('Partie starten →','startGame()','green')}</footer>`}
+<footer><div><small>Startkapital pro Person</small><h2>1.000 €</h2></div>${btn('Partie starten →','startGame()','green')}</footer>`}
 function reorder(i,j){startSides.splice(j,0,startSides.splice(i,1)[0]);names.splice(j,0,names.splice(i,1)[0]);setup()}
 document.onpointerup=e=>{if(drag!=null){let el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-order]');if(el)reorder(drag,+el.dataset.order);drag=null}}
 document.onpointercancel=()=>drag=null
