@@ -30,6 +30,18 @@ table{width:100%;border-collapse:collapse;font-size:.96em}td,th{text-align:right
 .map .pieces:is(.n7,.n8) .pawn{font-size:.72em}
 @media(max-width:760px){.digital{position:static}.cols:has(.digital) .stack:has(>#purchase){order:-1}.map .square{border-radius:4px}}
 @media(max-width:510px){[data-order]{flex-wrap:wrap}[data-order] input{flex:1;min-width:100px}[data-order] select{max-width:86px}.map .center{gap:3px}}
+dialog:has(.movements){width:min(95vw,680px)}
+.movements .choice{white-space:nowrap;display:flex;align-items:center;gap:.45em;padding-inline:12px;font-size:17px}
+.movements .choice small{display:inline;margin:0;font-size:14px}
+.pairs .tile span,.pairs .choice{overflow-wrap:normal;word-break:normal}
+.pairs .tile span{display:flex;align-items:center}
+.pairs i{flex-shrink:0}
+#purchase .big{font-size:clamp(20px,2.4vw,32px)}
+#purchase .big i{font-size:.72em}
+.map .square[style*="--stock"]{border-top:3px solid var(--stock)}
+.map .square[style*="--stock"]:not(.here):not(button){background:color-mix(in srgb,var(--stock) 14%,white)}
+@media(max-width:680px){.movements{grid-template-columns:1fr}.movements .choice{font-size:16px}.movements .choice small{font-size:13px}}
+@media(max-width:460px){.pairs button{font-size:14px;padding-inline:6px}.pairs .tile:after{display:none}.pairs .choice small{font-size:11px}}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -37,6 +49,9 @@ table{width:100%;border-collapse:collapse;font-size:.96em}td,th{text-align:right
 const prices=[[230, 110, 75, 42, 18, 15, 10, 30], [226, 108, 74, 42, 18, 16, 12, 34], [222, 106, 73, 41, 19, 17, 14, 38], [218, 104, 72, 41, 19, 18, 16, 42], [214, 102, 71, 40, 20, 19, 18, 46], [210, 100, 70, 40, 20, 20, 20, 50], [206, 98, 69, 39, 21, 21, 22, 54], [202, 96, 68, 39, 21, 22, 24, 58], [198, 94, 67, 38, 22, 23, 26, 62], [194, 92, 66, 38, 22, 24, 28, 66], [190, 90, 65, 37, 23, 25, 30, 70], [186, 88, 64, 37, 23, 26, 32, 74], [182, 86, 63, 36, 24, 27, 34, 78], [178, 84, 62, 36, 24, 28, 36, 82], [174, 82, 61, 35, 25, 29, 38, 86], [170, 80, 60, 35, 25, 30, 40, 90], [166, 78, 59, 34, 26, 31, 42, 94], [162, 76, 58, 34, 26, 32, 44, 98], [158, 74, 57, 33, 27, 33, 46, 102], [154, 72, 56, 33, 27, 34, 48, 106], [150, 70, 55, 32, 28, 35, 50, 110], [146, 68, 53, 32, 28, 37, 52, 114], [142, 66, 51, 31, 29, 39, 54, 118], [138, 64, 49, 31, 29, 41, 56, 122], [134, 62, 47, 30, 30, 43, 58, 126], [130, 60, 45, 30, 30, 45, 60, 130], [126, 58, 43, 30, 30, 47, 62, 134], [122, 56, 41, 29, 31, 49, 64, 138], [118, 54, 39, 29, 31, 51, 66, 142], [114, 52, 37, 28, 32, 53, 68, 146], [110, 50, 35, 28, 32, 55, 70, 150], [106, 48, 34, 27, 33, 56, 72, 154], [102, 46, 33, 27, 33, 57, 74, 158], [98, 44, 32, 26, 34, 58, 76, 162], [94, 42, 31, 26, 34, 59, 78, 166], [90, 40, 30, 25, 35, 60, 80, 170], [86, 38, 29, 25, 35, 61, 82, 174], [82, 36, 28, 24, 36, 62, 84, 178], [78, 34, 27, 24, 36, 63, 86, 182], [74, 32, 26, 23, 37, 64, 88, 186], [70, 30, 25, 23, 37, 65, 90, 190], [66, 28, 24, 22, 38, 66, 92, 194], [62, 26, 23, 22, 38, 67, 94, 198], [58, 24, 22, 21, 39, 68, 96, 202], [54, 22, 21, 21, 39, 69, 98, 206], [50, 20, 20, 20, 40, 70, 100, 210], [46, 18, 19, 20, 40, 71, 102, 214], [42, 16, 18, 19, 41, 72, 104, 218], [38, 14, 17, 19, 41, 73, 106, 222], [34, 12, 16, 18, 42, 74, 108, 226], [30, 10, 15, 18, 42, 75, 110, 230]]
 const $=q=>document.querySelector(q), main=$('main'),dlg=$('dialog')
 const N=['Alcoa','American Motors','J. I. Case','General Mills','Int. Shoe','Maytag','Western Publishing','Woolworth'],colors=['#175237','#ee3044','#73cd58','#b41536','#1891ca','#768ad1','#aaa','#1cac9f'],tints=['#a1f2ba','#ffdc88','#dec4ff','#a5dafa','#ffafae','#a4ece4','#ffcb97','#e5ed84']
+// Display order only. Portfolio and price indices remain in quotation-board order.
+const stockColors=['#DF1935','#ECAF09','#ED7912','#008DBB','#C80D70','#00664B','#89A12B','#AE4023']
+const stockPairs=[0,7,1,6,2,5,3,4]
 const fee=[4,3,2,1,1,2,3,4],low=N.map((_,i)=>Math.min(...prices.map(r=>r[i]))),sides=['Oben','Rechts','Unten','Links']
 const board=[
 ['B',20],['S',5,1],[7,-4],[6,3],[2,-2],[4,1],['A',0],[3,1],[5,-2],[1,3],[0,-4],['S',5,6],
@@ -46,7 +61,7 @@ const board=[
 const paths=[[1,2,3,2,1,2,3,2,1],[1,2,3,2,3,2,3,2,1],[1,2,1,2,3,2,1,2,1],[1,3,2,3,2,3,2,3,1]]
 const sum=a=>a.reduce((x,y)=>x+y,0),money=n=>n.toLocaleString('de-DE')+' €',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),arrow=n=>(n>0?'UP ':'DOWN ')+Math.abs(n)
 const btn=(label,action,c='',disabled=false)=>`<button class="${c}" onclick="${action}" ${disabled?'disabled':''}>${label}</button>`
-const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`, dot=i=>`<i style="--c:${colors[i]}"></i>${N[i]}`
+const row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`, chip=i=>`<i style="--c:${stockColors[i]}"></i>`, dot=i=>chip(i)+N[i]
 const avatar=(n,i)=>`<span class="avatar" style="--c:${tints[i]}">${esc(n.slice(0,1).toUpperCase())}</span>`
 const wave='<svg viewBox="0 0 300 150" preserveAspectRatio="none">'+Array.from({length:44},(_,i)=>`<path d="M ${90+i*4} -10 C ${400-i*8} 86 ${45+i*6} 29 ${320-i*6} 165" stroke="#beefb0" stroke-width=".55" fill="none"/>`).join('')+'</svg>'
 const logo='<h1><svg class="logo" width="30" height="25" fill="#08733e"><path d="M0 25V17H8V25 M11 25V9H19V25 M22 25V0H30V25"/></svg>Stock Market</h1>'
@@ -116,7 +131,7 @@ mark();p.cash+=cash;q.forEach((v,i)=>p.q[i]-=v)
 log((forced?'Zwangsverkauf':'Verkauf')+' · '+q.map((v,i)=>v?v+' × '+N[i]:'').filter(Boolean).join(', ')+' für '+money(cash),forced?cash:0)
 selling=false;if(forced)done('Broker Fee bezahlt');render()}
 const entrance=k=>k%12===3||k%12===9
-function stocks(action,owned=false){return '<div class="grid">'+N.map((n,i)=>btn('<span>'+dot(i)+'</span>',action+'('+i+')','tile',owned&&!player().q[i])).join('')+'</div>'}
+function stocks(action,owned=false){return '<div class="grid pairs">'+stockPairs.map(i=>btn('<span>'+dot(i)+'</span>',action+'('+i+')','tile',owned&&!player().q[i])).join('')+'</div>'}
 function panel(){
 let a=g.action,p=player()
 if(a){
@@ -124,7 +139,7 @@ if(a.type==='buy')return '<div id="purchase" class="stack"></div>'
 if(a.type==='restart')return '<h2>Neustart</h2><p>Auch ein Zwangsverkauf reicht nicht aus. Wähle dein neues Startfeld für den Neustart mit 1.000 € und leerem Depot.</p>'+starts(true)
 if(a.type==='debt')return '<h2>Zwangsverkauf</h2><p>Für die Broker Fee fehlen '+money(-p.cash)+'. Wähle Aktien zum Mindestkurs.</p>'+N.map((n,i)=>p.q[i]?row(n+' · '+p.q[i]+' à '+money(low[i]),qty(i)):'<div hidden>'+qty(i)+'</div>').join('')+'<div id="sale"></div>'+btn('Verkaufen und bezahlen','sell(true)','green full')
 if(a.type==='route')return routeList()
-return '<div class="label">Feldaktion</div><h2>'+eventText(a.text)+'</h2>'+btn('Zug beenden →','next()','green')
+return '<div class="label">Feldaktion</div><h2>'+(a.company==null?'':chip(a.company))+eventText(a.text)+'</h2>'+btn('Zug beenden →','next()','green')
 }
 if(!g.physical&&p.pos==null)return '<h2>Wo startest du?</h2>'+starts(false)
 let roll=g.roll?'<b class="cash">Wurf · '+g.roll.join(' + ')+' = '+sum(g.roll)+'</b>':g.dice?btn('⚄ Würfeln','roll()','mint',g.lock):''
@@ -132,15 +147,15 @@ if(!g.physical)return  (g.dice?roll:'<h3>Augensumme</h3><div style="display:grid
 return '<div class="row wrap"><h2>Wo bist du gelandet?</h2>'+roll+'</div><h3>Aktien</h3>'+stocks('chooseStock')+'<h3>Sonderfelder</h3>'+btn('⚐　Startfeld　 <small>Keine Aktion</small>','land(6)','tile')+
 '<div class="row"><b>Broker Fee <small>10 € je Aktie</small></b><div class="row">'+btn('UP 20','land(0)')+btn('DOWN 20','land(12)')+'</div></div>'+btn('Sell all　 <small>Aktie wählen</small>','chooseSell()','tile')+
 '<div class="stack mint" style="border-radius:12px;padding:10px">'+btn('Aktionärsversammlung ›','meeting(0)','plain')+'<div class="even">'+[1,2,3].map(x=>btn(x+'×','meeting('+x+')')).join('')+'</div></div>'}
-function chooseStock(i){lock();popup(dot(i),'<p>Welche Bewegung steht auf dem Feld?</p><div class="grid">'+board.map(([s,d],k)=>s===i?btn(arrow(d)+(entrance(k)?'<small>Aktionärsversammlung</small>':''),'land('+k+')','choice'):'').join('')+'</div>')}
-function chooseSell(){lock();popup('Sell all','<p>Welche Aktie steht auf dem Feld?</p><div class="grid">'+N.map((n,i)=>{let [,d]=board.find(([s,_,j])=>s==='S'&&j===i);return btn(dot(i)+'<small>'+arrow(d)+' · '+money(low[i])+' je Aktie</small>','liquidate('+i+')','choice')}).join('')+'</div>')}
+function chooseStock(i){lock();popup(dot(i),'<p>Welche Bewegung steht auf dem Feld?</p><div class="grid movements">'+board.map(([s,d],k)=>s===i?btn(arrow(d)+(entrance(k)?' <small>Aktionärsversammlung</small>':''),'land('+k+')','choice'):'').join('')+'</div>')}
+function chooseSell(){lock();popup('Sell all','<p>Welche Aktie steht auf dem Feld?</p><div class="grid pairs">'+stockPairs.map(i=>{let [,d]=board.find(([s,_,j])=>s==='S'&&j===i);return btn(dot(i)+'<small>'+arrow(d)+' · '+money(low[i])+' je Aktie</small>','liquidate('+i+')','choice')}).join('')+'</div>')}
 function liquidate(i){land(board.findIndex(([s,d,j])=>s==='S'&&j===i))}
 function meeting(x){lock();popup('Aktionärsversammlung','<h3>Um welche Aktie handelt es sich?</h3>'+(x?'<p>Multiplikator '+x+'×</p>':'')+(sum(player().q)?stocks('selectMeeting.bind(null,'+x+')',true):'<p>Du besitzt noch keine Aktien.</p>')+btn('Ohne Änderung weiter','skipMeeting()','plain'))}
 function skipMeeting(){mark();done('Keine Änderung');render()}
-function selectMeeting(x,i){if(!x)return popup(N[i]+' · Multiplikator','<div class="even">'+[1,2,3].map(n=>btn(n+'×','selectMeeting('+n+','+i+')')).join('')+'</div>')
+function selectMeeting(x,i){if(!x)return popup(dot(i)+' · Multiplikator','<div class="even">'+[1,2,3].map(n=>btn(n+'×','selectMeeting('+n+','+i+')')).join('')+'</div>')
 let q=player().q[i];popup('Aktionärsversammlung',row(dot(i),q+' × '+x+' = '+q*x+' Stück')+btn('Bestätigen','multiply('+i+','+x+')','green'))}
 function multiply(i,x){mark();applyMeeting(i,x);render()}
-function applyMeeting(i,x){let p=player(),before=p.q[i];p.q[i]*=x;done(N[i]+' · '+x+'× · '+before+' → '+p.q[i]+' Aktien',(x-1)*before*rates()[i])}
+function applyMeeting(i,x){let p=player(),before=p.q[i];p.q[i]*=x;done(N[i]+' · '+x+'× · '+before+' → '+p.q[i]+' Aktien',(x-1)*before*rates()[i]);g.action.company=i}
 function done(text,score=0){g.action={type:'done',text};log(text,score)}
 function land(k){lock();mark();resolve(k);render()}
 function resolve(k){
@@ -151,7 +166,7 @@ if(s==='B'){
 let bill=sum(p.q)*10;p.cash-=bill;done('Broker Fee · '+money(bill),bill)
 if(p.cash<0)g.action={type:p.cash+sum(p.q.map((v,j)=>v*low[j]))<0?'restart':'debt'}
 }else if(s==='S'){
-let cash=p.q[i]*low[i];p.cash+=cash;done('Sell all · '+arrow(d)+' · '+p.q[i]+' × '+N[i]+' für '+money(cash),p.q[i]*(rates()[i]-low[i]));p.q[i]=0
+let cash=p.q[i]*low[i];p.cash+=cash;done('Sell all · '+arrow(d)+' · '+p.q[i]+' × '+N[i]+' für '+money(cash),p.q[i]*(rates()[i]-low[i]));g.action.company=i;p.q[i]=0
 }else{
 let div=fee[s]*p.q[s];p.cash+=div
 if(div)log(N[s]+' · '+money(div)+' Dividende',div)
@@ -163,7 +178,7 @@ return [Math.max(0,Math.min(cap,Math.floor((p.cash-10*sum(p.q))/(r+10)))),Math.m
 function mode(m,n){let a=g.action;a.mode=m;if(n!=null)a.custom=Math.max(0,n);save();purchase()}
 function purchase(){
 let a=g.action,i=a.stock,r=rates()[i],p=player(),[safe,all,custom]=limits(),short=(sum(p.q)+all)*10+all*r-p.cash
-$('#purchase').innerHTML=`<div class="label">Aktives Feld</div><div class="row"><h2 class="big">${N[i]}</h2><b>${money(r)} / Aktie</b></div><small>${money(fee[i])} je vorhandener Aktie · ${money(a.div)} gutgeschrieben</small>
+$('#purchase').innerHTML=`<div class="label">Aktives Feld</div><div class="row"><h2 class="big">${dot(i)}</h2><b>${money(r)} / Aktie</b></div><small>${money(fee[i])} je vorhandener Aktie · ${money(a.div)} gutgeschrieben</small>
 ${a.limit?'<b>Aktionärsversammlung · maximal eine Aktie</b>':''}
 ${btn('♢　Maximum mit Broker Fee ('+safe+')','mode(0)','choice '+(a.mode===0?'mint':''))}
 ${btn((short>0?'⚠　':'')+'All In ('+all+')'+(short>0?'<small>Für die Broker Fee fehlen '+money(short)+'.</small>':''),'mode(1)','choice '+(short>0?'warn ':'')+(a.mode===1?'active':''))}
@@ -278,17 +293,18 @@ function pawn(i){
 function mapView(){
   const p=player(),options=routes()
   let cells=''
-  function cell(side,j,depth,title,match,label){
+  function cell(side,j,depth,title,match,label,stock){
+    const accent=stockColors[stock]?'--stock:'+stockColors[stock]+';':''
     const x=[j,12-depth,12-j,depth][side],y=[depth,j,12-depth,12-j][side]
     const occupants=g.ps.map((q,i)=>match(q)?i:-1).filter(i=>i>=0)
     const pieces=occupants.length?'<div class="pieces n'+occupants.length+'">'+occupants.map(pawn).join('')+'</div>':''
     const hits=options.map((o,i)=>match(o)?i:-1).filter(i=>i>=0),target=hits[0]??-1,tag=target<0?'div':'button'
     const action=hits.length>1?' onclick="sharedTarget('+hits.join(',')+')" aria-label="Versammlung wählen"':target<0?'':' onclick="chooseTarget('+target+')" aria-label="'+routeLabel(options[target])+' · '+position(options[target])+'"'
-    cells+='<'+tag+action+' title="'+label+'" class="square '+(match(p)?'here ':'')+(hits.length>1?'shared':target<0?'':'option'+target)+'" style="grid-area:'+(y+1)+'/'+(x+1)+'">'+title+pieces+'</'+tag+'>'
+    cells+='<'+tag+action+' title="'+label+'" class="square '+(match(p)?'here ':'')+(hits.length>1?'shared':target<0?'':'option'+target)+'" style="'+accent+'grid-area:'+(y+1)+'/'+(x+1)+'">'+title+pieces+'</'+tag+'>'
   }
   board.forEach(([s,d,i],k)=>{
     const text=s==='A'?'Start':s==='B'?'Fee':s==='S'?'S '+abbreviations[i]:abbreviations[s]
-    cell(Math.floor(k/12),k%12,0,'<strong>'+text+'</strong><b>'+exitArrow(k)+(d?' '+(d>0?'↑':'↓')+Math.abs(d):'')+'</b>',q=>q.pos===k&&!q.path,position({pos:k}))
+    cell(Math.floor(k/12),k%12,0,'<strong>'+text+'</strong><b>'+exitArrow(k)+(d?' '+(d>0?'↑':'↓')+Math.abs(d):'')+'</b>',q=>q.pos===k&&!q.path,position({pos:k}),s==='S'?i:s)
   })
   paths.forEach((a,s)=>a.forEach((x,j)=>cell(s,j===0?3:j===8?9:j+2,j===0||j===8?1:2,x+'×',q=>q.path?.side===s&&q.path.j===j,'Aktionärsversammlung · '+x+'×')))
   const info=options.length?'<strong>Ziel antippen</strong><small>Grün · Außenweg<br>Gold oder Violett · Versammlung</small>':'<small>'+position(p)+'</small>'
