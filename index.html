@@ -33,6 +33,8 @@ const wave='<svg viewBox="0 0 300 150" preserveAspectRatio="none">'+Array.from({
 const logo='<h1><svg class="logo" width="30" height="25" fill="#08733e"><path d="M0 25V17H8V25 M11 25V9H19V25 M22 25V0H30V25"/></svg>Stock Market</h1>'
 const popup=(title,body)=>{dlg.innerHTML=`<div class="stack"><div class="row"><h2>${title}</h2>${btn('Schließen','dlg.close()','plain sm')}</div>${body}</div>`;if(!dlg.open)dlg.showModal()}
 let g,undo=[],selling=false,names=Array(8).fill(''),count=3,physical=true,dice=true,target=100000,drag
+// Previously saved event descriptions contain literal company names.
+const eventText=text=>esc(text.replace(/Apple|Tesla|Nvidia|Coca-Cola|Deutsche Bank|Allianz|Mercedes|Siemens/g,name=>N[['Apple','Tesla','Nvidia','Coca-Cola','Deutsche Bank','Allianz','Mercedes','Siemens'].indexOf(name)]))
 const key='stockmarket-v1'
 try{let data=JSON.parse(localStorage.getItem(key));if(data){g=data.g;undo=data.undo}}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify({g,undo}))}catch{$('#notice').textContent='Speichern nicht möglich. Lass dieses Fenster geöffnet.'}}
@@ -100,7 +102,7 @@ if(a.type==='buy')return '<div id="purchase" class="stack"></div>'
 if(a.type==='restart')return '<h2>Neustart</h2><p>Auch ein Zwangsverkauf reicht nicht aus. Wähle dein neues Startfeld für den Neustart mit 1.000 € und leerem Depot.</p>'+starts(true)
 if(a.type==='debt')return '<h2>Zwangsverkauf</h2><p>Für die Broker Fee fehlen '+money(-p.cash)+'. Wähle Aktien zum Mindestkurs.</p>'+N.map((n,i)=>p.q[i]?row(n+' · '+p.q[i]+' à '+money(low[i]),qty(i)):'<div hidden>'+qty(i)+'</div>').join('')+'<div id="sale"></div>'+btn('Verkaufen und bezahlen','sell(true)','green full')
 if(a.type==='route')return mapView()+'<h3>'+N[a.stock]+' · Versammlung</h3><small>Noch '+g.steps+' Schritte</small>'+btn('Zur Versammlung','route(true)','green')+btn('Außen weiter','route(false)')
-return '<div class="label">Feldaktion</div><h2>'+esc(a.text)+'</h2>'+(!g.physical?mapView():'')+btn('Zug beenden →','next()','green')
+return '<div class="label">Feldaktion</div><h2>'+eventText(a.text)+'</h2>'+(!g.physical?mapView():'')+btn('Zug beenden →','next()','green')
 }
 if(!g.physical&&p.pos==null)return '<h2>Wo startest du?</h2>'+starts(false)+mapView()
 let roll=g.roll?'<b class="cash">Wurf · '+g.roll.join(' + ')+' = '+sum(g.roll)+'</b>':g.dice?btn('⚄ Würfeln','roll()','mint',g.lock):''
@@ -212,7 +214,7 @@ board.forEach(([s,d,i],k)=>cell(Math.floor(k/12),k%12,0,(s==='A'?'Start':s==='B'
 paths.forEach((a,s)=>a.forEach((x,j)=>cell(s,j===0?3:j===8?9:j+2,j===0||j===8?1:2,x+'×',q=>q.path?.side===s&&q.path.j===j)))
 return '<div class="map">'+cells+'<div class="center"><h3>'+esc(p.name)+'</h3><p>'+position(p)+'</p><b class="cash">'+(g.roll?'Wurf · '+g.roll.join(' + '):'Marktindex '+g.index)+'</b></div></div>'}
 function menu(){popup('Partie',row('Spielziel',money(g.target))+btn('Spielprotokoll','records()')+btn('Vermögensverlauf','popup(\'Verlauf\',chart())')+btn('Spielregeln','rules()')+btn('Partie beenden & auswerten','finish()')+btn('Zur Startseite','setup()','plain'))}
-function records(){popup('Spielprotokoll','<div class="scroll">'+g.log.slice().reverse().map(l=>'<p><b>R'+l.r+' · '+esc(l.name)+'</b><br>'+esc(l.text)+'</p>').join('')+'</div>')}
+function records(){popup('Spielprotokoll','<div class="scroll">'+g.log.slice().reverse().map(l=>'<p><b>R'+l.r+' · '+esc(l.name)+'</b><br>'+eventText(l.text)+'</p>').join('')+'</div>')}
 function finish(){if(['debt','restart','route'].includes(g.action?.type))return popup('Offene Feldaktion','Schließe zuerst die Feldaktion ab.');if(confirm('Partie jetzt nach Vermögen werten?')){mark();g.end='manual';g.series.push(g.ps.map(total));render()}}
 function chart(){
 let max=Math.max(1000,...g.series.map(a=>Math.max(...a)))
@@ -220,6 +222,6 @@ return '<svg viewBox="0 0 480 200"><path stroke="#d8dfd9" d="M5 10H475M5 100H475
 function summary(){
 let rank=g.ps.slice().sort((a,b)=>total(b)-total(a)),winner=g.end===true?player():rank[0]
 let events=g.log.filter(l=>l.score>0).sort((a,b)=>b.score-a.score).slice(0,5).sort((a,b)=>a.r-b.r)
-main.innerHTML=`<header>${logo}${btn('↶ Zurück','back()','',!undo.length)}${btn('Startseite','setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)} gewinnt · Runde ${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>Endstand</h2>${rank.map((p,i)=>row((i+1)+'. '+esc(p.name),money(total(p)))).join('')}<h3>Vermögensverlauf</h3>${chart()}</section><section class="stack"><h2>Schlüsselmomente</h2>${events.map(l=>'<div><b>Runde '+l.r+' · '+esc(l.name)+'</b><p>'+esc(l.text)+'</p></div>').join('<hr>')||'Keine größeren Ereignisse.'}${btn('Spielprotokoll','records()')}</section></div></div>`}
+main.innerHTML=`<header>${logo}${btn('↶ Zurück','back()','',!undo.length)}${btn('Startseite','setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)} gewinnt · Runde ${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>Endstand</h2>${rank.map((p,i)=>row((i+1)+'. '+esc(p.name),money(total(p)))).join('')}<h3>Vermögensverlauf</h3>${chart()}</section><section class="stack"><h2>Schlüsselmomente</h2>${events.map(l=>'<div><b>Runde '+l.r+' · '+esc(l.name)+'</b><p>'+eventText(l.text)+'</p></div>').join('<hr>')||'Keine größeren Ereignisse.'}${btn('Spielprotokoll','records()')}</section></div></div>`}
 setup()
 </script></body></html>
