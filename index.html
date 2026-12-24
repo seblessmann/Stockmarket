@@ -82,6 +82,10 @@ dialog:has(.logFilters) .stack{max-height:calc(90dvh - 46px);grid-template-rows:
 .rangeTrack:before{width:var(--pos);height:100%;border-radius:8px}
 .rangeTrack:after{left:var(--pos);top:50%;transform:translate(-50%,-50%);width:14px;height:14px;border:3px solid white;border-radius:50%}
 @media(max-width:640px){.rangeGrid{grid-template-columns:1fr;gap:13px}.market .marketToggle{gap:7px;font-size:1.03em}.market .row.marketHead{gap:6px}}
+.hero .accountLine{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
+.hero .feeAlert{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#fff1c1;color:#794400;padding:6px 10px;font-size:.86em;font-weight:700;line-height:1.25;max-width:100%;overflow-wrap:anywhere}
+.hero .feeAlert svg{position:static;width:1.25em;height:1.25em;opacity:1;flex:none}
+@media(max-width:500px){.hero .split:has(.feeAlert){width:47%;padding-left:3%}.hero .feeAlert{padding:5px 7px;gap:4px}}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -204,6 +208,14 @@ marketOpen=false;undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||
 function shift(n){let v=(g.index+n+100)%100;g.index=v>50?100-v:v;g.delta=n}
 function adjust(i){if(g.action||selling||g.roll)return;mark();let old=g.index;g.index=Math.max(0,Math.min(50,+i));g.delta=g.index-old;log('Index manuell auf '+g.index,0,'index');render()}
 function lock(){if(!g.lock){mark();g.lock=true;render()}}
+function brokerWarning(p){
+ // A fee already debited on landing must not be charged twice in the warning.
+ const debited=g.action?.type==='debt'||g.action?.type==='restart'
+ const missing=(debited?0:10*sum(p.q))-p.cash
+ if(missing<=0)return ''
+ const text=money(missing)+(missing===1?' fehlt':' fehlen')
+ return `<span class="feeAlert" role="status" aria-label="Broker Fee: ${text}" title="Broker Fee: ${text}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3 Q12 0 14 3 L23 19 Q24 22 21 22 H3 Q0 22 1 19 Z"/><path d="M12 8v6" stroke="#fff1c1" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.3" fill="#fff1c1"/></svg>${text}</span>`
+}
 function render(){
 dlg.close();ensureAnalysis();save();if(g.end)return summary()
 let p=player(),blocked=g.action||selling||g.roll
@@ -211,7 +223,7 @@ const trade=!g.physical&&(selling||['buy','debt'].includes(g.action?.type))
 const content=selling?'<h2>Aktien verkaufen</h2><p>Gib in der Tabelle die Stückzahlen ein. Es gelten die aktuellen Kurse.</p><div id="sale"></div>':panel()
 main.innerHTML=`<header>${logo}<b>Runde ${g.round}</b><div class="row">${btn('↶ Zurück','back()','sm',!undo.length)}${btn('Menü','menu()','sm')}</div></header>
 <section class="market"><div class="row marketHead wrap"><button type="button" class="plain marketToggle" aria-expanded="${marketOpen}" aria-controls="ranges" onclick="toggleMarket(this)">Marktindex</button>${g.delta?'<b class="cash">'+arrow(g.delta)+'</b>':''}<small class="hideSmall">0</small><input type="range" min="0" max="50" value="${g.index}" aria-label="Marktindex" oninput="this.nextElementSibling.value=this.value;if(marketOpen)document.getElementById('ranges').innerHTML=rangeView(+this.value)" onchange="adjust(this.value)" ${blocked?'disabled':''}><output>${g.index}</output><small class="hideSmall">/ 50</small></div><div id="ranges" ${marketOpen?'':'hidden'}>${marketOpen?rangeView(g.index):''}</div></section>
-<div class="cols"><div class="stack"><div class="row hero">${wave}<div><h3>${avatar(p.name,g.turn)} ${esc(p.name)} · am Zug</h3><small>Gesamtvermögen</small><strong>${money(total(p))}</strong></div><div class="split"><small>Konto</small><b>${money(p.cash)}</b><small>Depot</small><b>${money(value(p))}</b></div></div>
+<div class="cols"><div class="stack"><div class="row hero">${wave}<div><h3>${avatar(p.name,g.turn)} ${esc(p.name)} · am Zug</h3><small>Gesamtvermögen</small><strong>${money(total(p))}</strong></div><div class="split"><small>Konto</small><div class="accountLine"><b>${money(p.cash)}</b>${brokerWarning(p)}</div><small>Depot</small><b>${money(value(p))}</b></div></div>
 ${trade&&!selling?'<section class="stack">'+content+'</section>':''}
 <section><div class="row"><h2>Alle Aktien</h2>${selling?btn('Abbrechen','selling=false;render()'):btn('Aktien verkaufen','sellMode()','mint sm',g.lock||!sum(p.q))}</div>
 <table><thead><tr><th>Aktie</th><th>Stück</th><th>Kurs</th><th>${selling?'Verkauf':'Wert'}</th></tr></thead><tbody>${N.map((n,i)=>`<tr class="${g.action?.stock===i?'active':''}"><td>${dot(i)}</td><td>${p.q[i]}</td><td>${money(rates()[i])}</td><td>${selling?qty(i):money(p.q[i]*rates()[i])}</td></tr>`).join('')}</tbody></table>
