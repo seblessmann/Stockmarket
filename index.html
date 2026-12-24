@@ -58,6 +58,14 @@ dialog:has(.movements){width:min(95vw,680px)}
 @container (max-width:300px){.manualPick[aria-pressed=true]:before{display:none}.manualPick{padding-inline:0}.stepper button{flex-basis:38px}.amount{gap:1px}}
 @container (max-width:250px){#unit{display:none}}
 .diversityRow{display:grid;gap:6px}.diversityTrack{height:8px;position:relative;background:linear-gradient(90deg,#c7edce,#fce0a2,#f4c6bc);border-radius:8px;margin:0 6px}.diversityTrack span{position:absolute;top:50%;width:14px;height:14px;border:2px solid white;box-shadow:0 0 0 1px var(--mark);border-radius:50%;background:var(--mark);transform:translate(-50%,-50%)}.diversityChart{width:100%;max-height:300px;display:block}.diversityChart text{font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#53655e}.diversityLegend{justify-content:flex-start;gap:12px}
+.logFilters{display:flex;flex-wrap:wrap;gap:7px;overflow:auto;max-height:30dvh;padding:3px}
+.logFilters button{min-height:44px;max-width:100%;overflow-wrap:anywhere;font-size:.92em}
+.logFilters [aria-pressed=true]{background:var(--g);border-color:var(--g);color:white}
+.logFilters i{box-shadow:0 0 0 1px #0001}
+dialog:has(.logFilters) .stack{max-height:calc(90dvh - 46px);grid-template-rows:auto auto minmax(0,1fr)}
+#logEntries{overflow-wrap:anywhere;overscroll-behavior:contain}
+#logEntries p:first-child{margin-top:0}
+#logEntries p+p{border-top:1px solid #e4e6e1;padding-top:.55em}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -139,7 +147,7 @@ function resetAnalysis(p){
 const coefficientText=x=>x==null?'–':x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})
 function mark(){undo.push(JSON.stringify(g));if(undo.length>15)undo.shift()}
 function back(){if(undo.length){g=JSON.parse(undo.pop());selling=false;render()}}
-function log(text,score=0){g.log.push({r:g.round,name:player().name,text,score})}
+function log(text,score=0,kind='player'){g.log.push({r:g.round,name:player().name,playerId:g.turn,kind,text,score})}
 function rules(){popup('Spielregeln',`<p>Alle beginnen mit 1.000 € und wählen ihr Startfeld frei. Startfelder sind kostenlos. Wer zu Beginn des eigenen Zuges das Spielziel erreicht, gewinnt.</p><p>Verkaufe vor dem Würfeln zum aktuellen Kurs. Sobald du würfelst oder ein Feld antippst, endet die Verkaufsphase. Ziehe mit zwei Würfeln. Auf Start geht es aus Sicht des lesbaren Felds bei ungerader Summe nach links, bei gerader nach rechts. Sonst bestimmt der Pfeil des Ausgangsfelds die Richtung für den ganzen Wurf. Tippe bei mehreren Möglichkeiten auf das farbige Zielfeld.</p><p>Der Index bewegt sich automatisch. An 0 und 50 kehrt die Bewegung um. Dividenden gelten für den bisherigen Bestand. Erst danach kannst du kaufen.</p><p>Am Eingang einer Versammlung kannst du höchstens eine Aktie kaufen. Mit Anteilen darfst du in die Versammlung abbiegen. 3× macht aus 5 Aktien insgesamt 15.</p><p>Die Broker Fee beträgt 10 € je Aktie. Reicht das Geld nicht, verkaufe zum Mindestkurs. Bei Insolvenz beginnst du mit leerem Depot und 1.000 € auf einem Startfeld deiner Wahl.</p>`)}
 function setup(){
 dlg.close();selling=false
@@ -161,7 +169,7 @@ if(g&&!confirm('Gespeicherte Partie durch eine neue ersetzen?'))return
 undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||'Spieler '+(i+1),cash:1000,q:N.map(()=>0),pos:physical?null:6+12*startSides[i]})),index:25,round:1,turn:0,log:[],series:[Array(count).fill(1000)],physical,dice,target};g.ps.forEach(p=>p.analysis=newAnalysis(p));render()}
 // The quotation indicator reflects at both endpoints.
 function shift(n){let v=(g.index+n+100)%100;g.index=v>50?100-v:v;g.delta=n}
-function adjust(i){if(g.action||selling||g.roll)return;mark();let old=g.index;g.index=Math.max(0,Math.min(50,+i));g.delta=g.index-old;log('Index manuell auf '+g.index);render()}
+function adjust(i){if(g.action||selling||g.roll)return;mark();let old=g.index;g.index=Math.max(0,Math.min(50,+i));g.delta=g.index-old;log('Index manuell auf '+g.index,0,'index');render()}
 function lock(){if(!g.lock){mark();g.lock=true;render()}}
 function render(){
 dlg.close();ensureAnalysis();save();if(g.end)return summary()
@@ -228,7 +236,7 @@ function land(k){lock();mark();resolve(k);render()}
 function resolve(k){
 let [s,d,i]=board[k],p=player()
 if(s==='A'){done('Startfeld · Keine Aktion');return}
-shift(d);log('Index '+arrow(d)+' auf '+g.index)
+shift(d);log('Index '+arrow(d)+' auf '+g.index,0,'index')
 if(s==='B'){
 let bill=sum(p.q)*10;p.cash-=bill;done('Broker Fee · '+money(bill),bill)
 if(p.cash<0)g.action={type:p.cash+sum(p.q.map((v,j)=>v*low[j]))<0?'restart':'debt'}
@@ -402,7 +410,41 @@ function mapView(){
   return '<div class="map">'+cells+'<div class="center"><h3>'+pawn(g.turn)+' '+esc(p.name)+'</h3>'+info+'<b class="cash">'+(p.path&&!g.roll?'In der Versammlung':rollText)+'</b></div></div>'
 }
 function menu(){popup('Partie',row('Spielziel',money(g.target))+btn('Spielprotokoll','records()')+btn('Vermögensverlauf','popup(\'Verlauf\',chart())')+btn('Spielregeln','rules()')+btn('Partie beenden & auswerten','finish()')+btn('Zur Startseite','setup()','plain'))}
-function records(){popup('Spielprotokoll','<div class="scroll">'+g.log.slice().reverse().map(l=>'<p><b>R'+l.r+' · '+esc(l.name)+'</b><br>'+eventText(l.text)+'</p>').join('')+'</div>')}
+function records(){
+ const selected=new Set()
+ let market=false
+ const label=i=>esc(g.ps[i].name)+(g.ps.some((p,j)=>j!==i&&p.name===g.ps[i].name)?' · '+(i+1):'')
+ const toggle=(id,title)=>'<button type="button" data-filter="'+id+'" aria-pressed="false" aria-controls="logEntries">'+title+'</button>'
+ popup('Spielprotokoll','<div class="logFilters" role="group" aria-label="Protokoll filtern">'+
+  toggle('all','Alle')+toggle('index','Marktindex')+
+  g.ps.map((p,i)=>toggle(i,'<i style="--c:'+tints[i]+'"></i>'+label(i))).join('')+
+  '</div><div class="scroll" id="logEntries" role="region" aria-label="Ereignisse" tabindex="0"></div>')
+ const buttons=document.querySelectorAll('.logFilters button')
+ function update(){
+  for(const button of buttons){
+   const id=button.dataset.filter
+   button.setAttribute('aria-pressed',String(id==='all'?!market&&!selected.size:id==='index'?market:selected.has(+id)))
+  }
+  const entries=$('#logEntries')
+  entries.innerHTML=g.log.slice().reverse().filter(l=>{
+   // Earlier saves have only the event text and the player's name.
+   const index=l.kind?l.kind==='index':/^Index (UP |DOWN |manuell auf )/.test(l.text)
+   if((market||selected.size)&&market!==index)return false
+   if(!selected.size)return true
+   return l.playerId==null?g.ps.some((p,i)=>selected.has(i)&&p.name===l.name):selected.has(l.playerId)
+  }).map(l=>'<p><b>R'+l.r+' · '+(l.playerId==null?esc(l.name):label(l.playerId))+'</b><br>'+eventText(l.text)+'</p>').join('')||
+   '<small>'+(g.log.length?'Keine Ereignisse für diese Auswahl.':'Noch keine Ereignisse.')+'</small>'
+  entries.scrollTop=0
+ }
+ for(const button of buttons)button.onclick=()=>{
+  const id=button.dataset.filter
+  if(id==='all'){market=false;selected.clear()}
+  else if(id==='index')market=!market
+  else if(!selected.delete(+id))selected.add(+id)
+  update()
+ }
+ update()
+}
 function finish(){if(['debt','restart','route'].includes(g.action?.type))return popup('Offene Feldaktion','Schließe zuerst die Feldaktion ab.');if(confirm('Partie jetzt nach Vermögen werten?')){mark();g.end='manual';g.series.push(g.ps.map(total));render()}}
 function chart(){
 let max=Math.max(1000,...g.series.map(a=>Math.max(...a)))
