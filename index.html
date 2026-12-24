@@ -57,6 +57,7 @@ dialog:has(.movements){width:min(95vw,680px)}
 @container (max-width:370px){.manualPick{font-size:14px}.stepper{flex-basis:190px}.stepper button{flex-basis:42px}.amount{font-size:14px}}
 @container (max-width:300px){.manualPick[aria-pressed=true]:before{display:none}.manualPick{padding-inline:0}.stepper button{flex-basis:38px}.amount{gap:1px}}
 @container (max-width:250px){#unit{display:none}}
+.diversityRow{display:grid;gap:6px}.diversityTrack{height:8px;position:relative;background:linear-gradient(90deg,#c7edce,#fce0a2,#f4c6bc);border-radius:8px;margin:0 6px}.diversityTrack span{position:absolute;top:50%;width:14px;height:14px;border:2px solid white;box-shadow:0 0 0 1px var(--mark);border-radius:50%;background:var(--mark);transform:translate(-50%,-50%)}.diversityChart{width:100%;max-height:300px;display:block}.diversityChart text{font:12px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#53655e}.diversityLegend{justify-content:flex-start;gap:12px}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -88,6 +89,54 @@ const key='stockmarket-v1'
 try{let data=JSON.parse(localStorage.getItem(key));if(data){g=data.g;undo=data.undo}}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify({g,undo}))}catch{$('#notice').textContent='Speichern nicht möglich. Lass dieses Fenster geöffnet.'}}
 const player=()=>g.ps[g.turn],rates=()=>prices[g.index],value=p=>sum(p.q.map((n,i)=>n*rates()[i])),total=p=>p.cash+value(p)
+// Concentration analysis (variant C). All state lives in g, including undo snapshots.
+const diversificationVersion=1
+const clamp01=x=>Math.max(0,Math.min(1,x))
+const roundWeight=n=>n<=3?0:n<=5?.25:n<=8?.5:n<=10?.75:1
+function newAnalysis(p,legacy=false){
+ return {version:diversificationVersion,age:0,opportunities:p.q.map(q=>q>0),protection:[],history:[],weightedSum:0,weight:0,legacy,resetPending:false}
+}
+function ensureAnalysis(){
+ for(const p of g.ps)if(!p.analysis||p.analysis.version!==diversificationVersion)p.analysis=newAnalysis(p,true)
+}
+function opportunity(p,i){
+ p.analysis.opportunities[i]=true
+ // A real chance to rebuild ends protection for this company.
+ p.analysis.protection=p.analysis.protection.filter(x=>x.stock!==i)
+}
+function protectSale(p,i,qty){
+ if(qty>0)p.analysis.protection.push({stock:i,qty,until:p.analysis.age+4})
+}
+function analysisScore(p){
+ const a=p.analysis
+ if(a.resetPending||!sum(p.q))return null
+ const q=p.q.slice()
+ for(const x of a.protection)if(x.until>a.age)q[x.stock]+=x.qty
+ const vals=q.map((n,i)=>n*rates()[i]),v=sum(vals)
+ if(!v)return null
+ const held=q.map(n=>n>0),h=held.filter(Boolean).length
+ const m=held.filter((yes,i)=>yes||a.opportunities[i]).length
+ if(m<2)return null
+ const concentration=clamp01((N.length*sum(vals.map(x=>(x/v)**2))-1)/(N.length-1))
+ const missed=clamp01((m-h)/(m-1))
+ return {score:clamp01(.7*concentration+.3*missed),concentration,missed,m,h}
+}
+function weightedScore(p){const a=p.analysis;return a.weight?clamp01(a.weightedSum/a.weight):null}
+function recordAnalysis(p){
+ const a=p.analysis,reset=a.resetPending
+ const result=reset?null:analysisScore(p)
+ const weight=reset?0:roundWeight(a.age+1)
+ if(result&&weight){a.weightedSum+=result.score*weight;a.weight+=weight}
+ a.history.push({round:g.round,raw:result?.score??null,weight:result?weight:0,coefficient:result&&weight?weightedScore(p):null})
+ if(reset){a.age=0;a.resetPending=false}
+ else a.age++
+ a.protection=a.protection.filter(x=>x.until>a.age)
+}
+function resetAnalysis(p){
+ const a=p.analysis
+ a.age=0;a.opportunities=N.map(()=>false);a.protection=[];a.resetPending=true
+}
+const coefficientText=x=>x==null?'–':x.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})
 function mark(){undo.push(JSON.stringify(g));if(undo.length>15)undo.shift()}
 function back(){if(undo.length){g=JSON.parse(undo.pop());selling=false;render()}}
 function log(text,score=0){g.log.push({r:g.round,name:player().name,text,score})}
@@ -109,13 +158,13 @@ document.onpointercancel=()=>drag=null
 function startGame(){
 if(!Number.isSafeInteger(target)||target<=1000)return popup('Spielziel prüfen','Bitte gib eine ganze Zahl über 1.000 € ein.')
 if(g&&!confirm('Gespeicherte Partie durch eine neue ersetzen?'))return
-undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||'Spieler '+(i+1),cash:1000,q:N.map(()=>0),pos:physical?null:6+12*startSides[i]})),index:25,round:1,turn:0,log:[],series:[Array(count).fill(1000)],physical,dice,target};render()}
+undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||'Spieler '+(i+1),cash:1000,q:N.map(()=>0),pos:physical?null:6+12*startSides[i]})),index:25,round:1,turn:0,log:[],series:[Array(count).fill(1000)],physical,dice,target};g.ps.forEach(p=>p.analysis=newAnalysis(p));render()}
 // The quotation indicator reflects at both endpoints.
 function shift(n){let v=(g.index+n+100)%100;g.index=v>50?100-v:v;g.delta=n}
 function adjust(i){if(g.action||selling||g.roll)return;mark();let old=g.index;g.index=Math.max(0,Math.min(50,+i));g.delta=g.index-old;log('Index manuell auf '+g.index);render()}
 function lock(){if(!g.lock){mark();g.lock=true;render()}}
 function render(){
-dlg.close();save();if(g.end)return summary()
+dlg.close();ensureAnalysis();save();if(g.end)return summary()
 let p=player(),blocked=g.action||selling||g.roll
 const trade=!g.physical&&(selling||['buy','debt'].includes(g.action?.type))
 const content=selling?'<h2>Aktien verkaufen</h2><p>Gib in der Tabelle die Stückzahlen ein. Es gelten die aktuellen Kurse.</p><div id="sale"></div>':panel()
@@ -130,7 +179,7 @@ ${trade&&selling?content:''}${selling?btn('Auswahl verkaufen','sell(false)','gre
 <footer><h3>Zugfolge</h3>${g.ps.map((x,i)=>btn((g.physical?avatar(x.name,i):pawn(i))+' '+esc(x.name)+' · '+money(total(x)),'detail('+i+')',g.turn===i?'mint':'')).join('')}</footer>`
 if(selling||g.action?.type==='debt')quote()
 if(g.action?.type==='buy')purchase()}
-function detail(i){let p=g.ps[i];popup(esc(p.name),row('Konto',money(p.cash))+row('Depot',money(value(p)))+row('Gesamtvermögen',money(total(p)))+'<hr>'+N.map((n,j)=>row(dot(j),p.q[j]+' Stück')).join(''))}
+function detail(i){let p=g.ps[i];popup(esc(p.name),row('Konto',money(p.cash))+row('Depot',money(value(p)))+row('Gesamtvermögen',money(total(p)))+row('Diversifikation · gewichtet',coefficientText(weightedScore(p)))+row('Aktuelle Konzentrationsstrategie',coefficientText(analysisScore(p)?.score))+'<small>0 = breit gestreut · 1 = Full Risk. Die ersten drei eigenen Züge zählen nicht.</small><hr>'+N.map((n,j)=>row(dot(j),p.q[j]+' Stück')).join(''))}
 function qty(i){return `<input class="qty" aria-label="${N[i]} verkaufen" type="number" min="0" max="${player().q[i]}" placeholder="0" inputmode="numeric" oninput="quote()" ${player().q[i]?'':'disabled'}>`}
 function sellMode(){if(!g.lock){selling=true;render()}}
 function quote(){
@@ -142,7 +191,10 @@ return {ok,cash,q}}
 function sell(forced){
 if(forced?g.action?.type!=='debt':g.lock||!selling)return
 let {ok,cash,q}=quote(),p=player();if(!ok||!cash||p.cash+cash<0)return
-mark();p.cash+=cash;q.forEach((v,i)=>p.q[i]-=v)
+mark();p.cash+=cash;q.forEach((v,i)=>{
+ if(v){if(forced)protectSale(p,i,v);else p.analysis.protection=p.analysis.protection.filter(x=>x.stock!==i)}
+ p.q[i]-=v
+})
 log((forced?'Zwangsverkauf':'Verkauf')+' · '+q.map((v,i)=>v?v+' × '+N[i]:'').filter(Boolean).join(', ')+' für '+money(cash),forced?cash:0)
 selling=false;if(forced)done('Broker Fee bezahlt');render()}
 const entrance=k=>k%12===3||k%12===9
@@ -181,11 +233,12 @@ if(s==='B'){
 let bill=sum(p.q)*10;p.cash-=bill;done('Broker Fee · '+money(bill),bill)
 if(p.cash<0)g.action={type:p.cash+sum(p.q.map((v,j)=>v*low[j]))<0?'restart':'debt'}
 }else if(s==='S'){
-let cash=p.q[i]*low[i];p.cash+=cash;done('Sell all · '+arrow(d)+' · '+p.q[i]+' × '+N[i]+' für '+money(cash),p.q[i]*(rates()[i]-low[i]));g.action.company=i;p.q[i]=0
+let cash=p.q[i]*low[i];p.cash+=cash;done('Sell all · '+arrow(d)+' · '+p.q[i]+' × '+N[i]+' für '+money(cash),p.q[i]*(rates()[i]-low[i]));g.action.company=i;protectSale(p,i,p.q[i]);p.q[i]=0
 }else{
 let div=fee[s]*p.q[s];p.cash+=div
 if(div)log(N[s]+' · '+money(div)+' Dividende',div)
-g.action={type:'buy',stock:s,div,limit:entrance(k),mode:2,custom:1}
+g.action={type:'buy',stock:s,div,limit:entrance(k),mode:2,custom:1,
+ affordable:p.cash>=rates()[s]+10*(sum(p.q)+1)}
 }}
 function limits(){
 let a=g.action,p=player(),r=rates()[a.stock],cap=a.limit?1:Infinity
@@ -226,13 +279,16 @@ $('#bill').innerHTML=(err?'<div class="error"><b>'+err+'</b></div>':'')+row('Kau
 return !err&&n}
 function buy(skip){
 let a=g.action,p=player(),n=skip?0:bill();if(!skip&&(!n||(a.limit&&n>1)))return
-mark();p.cash-=n*rates()[a.stock];p.q[a.stock]+=n
+mark();if(a.affordable??(p.cash>=rates()[a.stock]+10*(sum(p.q)+1)))opportunity(p,a.stock)
+if(n)opportunity(p,a.stock)
+p.cash-=n*rates()[a.stock];p.q[a.stock]+=n
 let risk=10*sum(p.q)-p.cash
 log(n?n+' × '+N[a.stock]+' zu '+money(rates()[a.stock])+(risk>0?' · Für die Broker Fee fehlen '+money(risk):''):'Kein Kauf · '+N[a.stock],n&&risk>0?risk:0)
 if(n)p.trade={stock:a.stock,qty:n,price:rates()[a.stock]}
 advance()}
 function next(){mark();advance()}
 function advance(){
+recordAnalysis(player());
 g.series.push(g.ps.map(total));g.turn=(g.turn+1)%g.ps.length;if(!g.turn)g.round++
 Object.assign(g,{action:null,delta:0,roll:null,lock:false,steps:0})
 let t=player().trade
@@ -245,7 +301,7 @@ if(total(player())>=g.target){g.end=true;log('Spielziel erreicht · '+money(tota
 render();window.scrollTo(0,0)}
 function starts(reset){return '<div class="grid">'+sides.map((s,i)=>btn(s,'startPos('+(6+12*i)+','+reset+')')).join('')+'</div>'}
 function startPos(k,reset){mark();let p=player();p.pos=k;p.path=null
-if(reset){p.q.fill(0);p.cash=1000;done('Neustart · '+sides[Math.floor(k/12)]+' · 1.000 €',1000)}render()}
+if(reset){resetAnalysis(p);p.q.fill(0);p.cash=1000;done('Neustart · '+sides[Math.floor(k/12)]+' · 1.000 €',1000)}render()}
 function roll(n){
 if(g.roll||selling||g.action||g.lock)return
 lock();mark();g.roll=n?[n]:[1,2].map(()=>1+Math.floor(Math.random()*6))
@@ -351,9 +407,34 @@ function finish(){if(['debt','restart','route'].includes(g.action?.type))return 
 function chart(){
 let max=Math.max(1000,...g.series.map(a=>Math.max(...a)))
 return '<svg viewBox="0 0 480 200"><path stroke="#d8dfd9" d="M5 10H475M5 100H475M5 190H475"/>'+g.ps.map((p,i)=>`<polyline fill="none" stroke="${colors[i]}" stroke-width="3" points="${g.series.map((a,j)=>(5+470*j/Math.max(1,g.series.length-1))+','+(190-180*a[i]/max)).join(' ')}"/>`).join('')+'</svg><small>0 bis '+money(max)+' · '+(g.series.length-1)+' Spielzüge</small><div class="row wrap">'+g.ps.map((p,i)=>'<span><i style="--c:'+colors[i]+'"></i>'+esc(p.name)+'</span>').join('')+'</div>'}
+function diversityChart(){
+ const maxRound=Math.max(1,g.round,...g.ps.flatMap(p=>p.analysis.history.map(h=>h.round)))
+ const rated=g.ps.some(p=>p.analysis.history.some(h=>h.coefficient!=null))
+ const legend='<div class="row wrap diversityLegend">'+g.ps.map((p,i)=>'<span><i style="--c:'+colors[i]+'"></i>'+esc(p.name)+'</span>').join('')+'</div>'
+ const x=r=>43+420*(r-1)/Math.max(1,maxRound-1),y=v=>170-150*v
+ const ticks=[...new Set(Array.from({length:Math.min(6,maxRound)},(_,i)=>Math.round(1+i*(maxRound-1)/Math.max(1,Math.min(6,maxRound)-1))))]
+ let svg='<svg class="diversityChart" viewBox="0 0 480 211" role="img" aria-label="Gewichteter Diversifikationskoeffizient je Spieler nach Runde">'+[0,.25,.5,.75,1].map(v=>'<path stroke="#d8dfd9" d="M43 '+y(v)+'H463"/><text x="35" y="'+(y(v)+4)+'" text-anchor="end">'+coefficientText(v)+'</text>').join('')+ticks.map(r=>'<text x="'+x(r)+'" y="188" text-anchor="middle">'+r+'</text>').join('')+'<text x="253" y="205" text-anchor="middle">Runde</text>'
+ for(const [i,p] of g.ps.entries()){
+  let prev=null
+  for(const h of p.analysis.history){
+   if(h.coefficient==null){prev=null;continue}
+   if(prev&&prev.round===h.round-1)svg+='<path stroke="'+colors[i]+'" stroke-width="2.5" stroke-linecap="round" fill="none" d="M'+x(prev.round)+' '+y(prev.coefficient)+'L'+x(h.round)+' '+y(h.coefficient)+'"/>'
+   svg+='<circle fill="'+colors[i]+'" cx="'+x(h.round)+'" cy="'+y(h.coefficient)+'" r="3"><title>'+esc(p.name)+' · Runde '+h.round+' · '+coefficientText(h.coefficient)+' (Einzelwert '+coefficientText(h.raw)+')</title></circle>'
+   prev=h
+  }
+ }
+ return svg+'</svg>'+legend+(rated?'':'<small>Noch keine gewichteten Werte: mindestens vier eigene Züge, zwei Aktiengelegenheiten und ein nicht leeres Depot erforderlich.</small>')
+}
+function diversitySummary(rank){
+ return '<section class="stack"><div class="row wrap"><h2>Diversifikation</h2>'+btn('Berechnung','diversityHelp()','plain sm')+'</div><small>0 = gleichmäßig gestreut · 1 = Full Risk</small>'+rank.map(p=>{
+ const score=weightedScore(p),i=g.ps.indexOf(p)
+ return '<div class="diversityRow"><div class="row"><b><i style="--c:'+colors[i]+'"></i>'+esc(p.name)+'</b><b>'+coefficientText(score)+'</b></div><div class="diversityTrack">'+(score==null?'':'<span style="left:'+(score*100)+'%;--mark:'+colors[i]+'"></span>')+'</div><small>'+p.analysis.history.filter(h=>h.weight>0).length+' bewertete Züge</small></div>'
+ }).join('')+'<h3>Verlauf pro Runde</h3>'+diversityChart()+(g.ps.some(p=>p.analysis.legacy)?'<small>Fortgesetzte Partie: Die Auswertung beginnt mit diesem Update. Frühere Entscheidungen sind nicht nachträglich bewertet.</small>':'')+'<small>Der Verlauf zeigt den bis dahin gewichteten Koeffizienten. Nicht bewertbare Runden bleiben leer.</small></section>'
+}
+function diversityHelp(){popup('Diversifikationskoeffizient','<p>70 % Konzentration nach aktuellem Aktienwert (normalisierter Herfindahl-Index über acht Aktien), 30 % nicht genutzte Aktienarten unter den erreichbaren Kaufchancen. Bargeld zählt nicht zum Depot.</p><p>Eine Gelegenheit zählt, wenn mindestens eine Aktie einschließlich Broker Fee Reserve finanzierbar war, oder wenn tatsächlich gekauft wurde. Wiederholte Angebote derselben Aktie zählen nicht doppelt. Mindestens zwei unterschiedliche Aktienarten und ein echtes Depot sind Voraussetzung.</p><p>Gewicht je eigenem Zug: 1–3: 0 %, 4–5: 25 %, 6–8: 50 %, 9–10: 75 %, ab 11: 100 %. Der Endwert ist der gewichtete Durchschnitt aller bewerteten Züge.</p><p>Sell all und Zwangsverkäufe werden im Verkaufszug und den drei folgenden eigenen Zügen rechnerisch neutralisiert, bis eine echte Kaufchance derselben Aktie entsteht. Neustarts beginnen mit neuer Aufbauphase; alte bewertete Züge bleiben erhalten.</p>')}
 function summary(){
 let rank=g.ps.slice().sort((a,b)=>total(b)-total(a)),winner=g.end===true?player():rank[0]
 let events=g.log.filter(l=>l.score>0).sort((a,b)=>b.score-a.score).slice(0,5).sort((a,b)=>a.r-b.r)
-main.innerHTML=`<header>${logo}${btn('↶ Zurück','back()','',!undo.length)}${btn('Startseite','setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)} gewinnt · Runde ${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>Endstand</h2>${rank.map((p,i)=>row((i+1)+'. '+esc(p.name),money(total(p)))).join('')}<h3>Vermögensverlauf</h3>${chart()}</section><section class="stack"><h2>Schlüsselmomente</h2>${events.map(l=>'<div><b>Runde '+l.r+' · '+esc(l.name)+'</b><p>'+eventText(l.text)+'</p></div>').join('<hr>')||'Keine größeren Ereignisse.'}${btn('Spielprotokoll','records()')}</section></div></div>`}
+main.innerHTML=`<header>${logo}${btn('↶ Zurück','back()','',!undo.length)}${btn('Startseite','setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)} gewinnt · Runde ${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>Endstand</h2>${rank.map((p,i)=>row((i+1)+'. '+esc(p.name),money(total(p)))).join('')}<h3>Vermögensverlauf</h3>${chart()}</section><section class="stack"><h2>Schlüsselmomente</h2>${events.map(l=>'<div><b>Runde '+l.r+' · '+esc(l.name)+'</b><p>'+eventText(l.text)+'</p></div>').join('<hr>')||'Keine größeren Ereignisse.'}${btn('Spielprotokoll','records()')}</section></div>${diversitySummary(rank)}</div>`}
 setup()
 </script></body></html>
