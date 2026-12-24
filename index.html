@@ -66,6 +66,19 @@ dialog:has(.logFilters) .stack{max-height:calc(90dvh - 46px);grid-template-rows:
 #logEntries{overflow-wrap:anywhere;overscroll-behavior:contain}
 #logEntries p:first-child{margin-top:0}
 #logEntries p+p{border-top:1px solid #e4e6e1;padding-top:.55em}
+.market .marketToggle{display:flex;align-items:center;gap:12px;padding:4px 5px 4px 0;letter-spacing:-.04em;min-height:44px}
+.marketToggle:after{content:"";width:9px;height:9px;border:solid var(--g);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.marketToggle[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+#ranges{border-top:1px solid var(--line);margin-top:5px;padding:14px 0}
+.rangeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 5%;margin-top:18px}
+.rangeGrid b{display:flex;align-items:center;letter-spacing:-.02em}
+.rangeGrid i{flex:none}
+.rangeGrid strong{color:var(--g);white-space:nowrap;font-size:1.15em}
+.rangeTrack{margin:12px 7px 8px;height:7px;background:#e6ebe7;border-radius:8px;position:relative}
+.rangeTrack:before,.rangeTrack:after{content:"";position:absolute;background:var(--c)}
+.rangeTrack:before{width:var(--pos);height:100%;border-radius:8px}
+.rangeTrack:after{left:var(--pos);top:50%;transform:translate(-50%,-50%);width:14px;height:14px;border:3px solid white;border-radius:50%}
+@media(max-width:640px){.rangeGrid{grid-template-columns:1fr;gap:13px}.market .marketToggle{gap:7px;font-size:1.03em}.market .row.marketHead{gap:6px}}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -148,7 +161,7 @@ const coefficientText=x=>x==null?'–':x.toLocaleString('de-DE',{minimumFraction
 function mark(){undo.push(JSON.stringify(g));if(undo.length>15)undo.shift()}
 function back(){if(undo.length){g=JSON.parse(undo.pop());selling=false;render()}}
 function log(text,score=0,kind='player'){g.log.push({r:g.round,name:player().name,playerId:g.turn,kind,text,score})}
-function rules(){popup('Spielregeln',`<p>Alle beginnen mit 1.000 € und wählen ihr Startfeld frei. Startfelder sind kostenlos. Wer zu Beginn des eigenen Zuges das Spielziel erreicht, gewinnt.</p><p>Verkaufe vor dem Würfeln zum aktuellen Kurs. Sobald du würfelst oder ein Feld antippst, endet die Verkaufsphase. Ziehe mit zwei Würfeln. Auf Start geht es aus Sicht des lesbaren Felds bei ungerader Summe nach links, bei gerader nach rechts. Sonst bestimmt der Pfeil des Ausgangsfelds die Richtung für den ganzen Wurf. Tippe bei mehreren Möglichkeiten auf das farbige Zielfeld.</p><p>Der Index bewegt sich automatisch. An 0 und 50 kehrt die Bewegung um. Dividenden gelten für den bisherigen Bestand. Erst danach kannst du kaufen.</p><p>Am Eingang einer Versammlung kannst du höchstens eine Aktie kaufen. Mit Anteilen darfst du in die Versammlung abbiegen. 3× macht aus 5 Aktien insgesamt 15.</p><p>Die Broker Fee beträgt 10 € je Aktie. Reicht das Geld nicht, verkaufe zum Mindestkurs. Bei Insolvenz beginnst du mit leerem Depot und 1.000 € auf einem Startfeld deiner Wahl.</p>`)}
+function rules(){popup('Spielregeln',`<p>Alle beginnen mit 1.000 € und wählen ihr Startfeld frei. Startfelder sind kostenlos. Wer zu Beginn des eigenen Zuges das Spielziel erreicht, gewinnt.</p><p>Verkaufe vor dem Würfeln zum aktuellen Kurs. Sobald du würfelst oder ein Feld antippst, endet die Verkaufsphase. Ziehe mit zwei Würfeln. Auf Start geht es aus Sicht des lesbaren Felds bei ungerader Summe nach links, bei gerader nach rechts. Sonst bestimmt der Pfeil des Ausgangsfelds die Richtung für den ganzen Wurf. Tippe bei mehreren Möglichkeiten auf das farbige Zielfeld.</p><p>Der Index bewegt sich automatisch. An 0 und 50 kehrt die Bewegung um. Dividenden gelten für den bisherigen Bestand. Erst danach kannst du kaufen.</p><p>Am Eingang einer Versammlung kannst du höchstens eine Aktie kaufen. Mit Anteilen darfst du in die Versammlung abbiegen. Pro Aktie erhältst du bei 1× eine, bei 2× zwei und bei 3× drei zusätzliche Aktien. Aus 5 Aktien werden so 10, 15 oder 20.</p><p>Die Broker Fee beträgt 10 € je Aktie. Reicht das Geld nicht, verkaufe zum Mindestkurs. Bei Insolvenz beginnst du mit leerem Depot und 1.000 € auf einem Startfeld deiner Wahl.</p>`)}
 function setup(){
 dlg.close();selling=false
 main.innerHTML=`<header>${logo}${btn('Spielregeln','rules()','plain')}</header><div class="stack">
@@ -163,10 +176,27 @@ ${names.slice(0,count).map((n,i)=>`<div class="row" data-order="${i}"><b>${i+1}<
 function reorder(i,j){startSides.splice(j,0,startSides.splice(i,1)[0]);names.splice(j,0,names.splice(i,1)[0]);setup()}
 document.onpointerup=e=>{if(drag!=null){let el=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-order]');if(el)reorder(drag,+el.dataset.order);drag=null}}
 document.onpointercancel=()=>drag=null
+const high=N.map((_,i)=>Math.max(...prices.map(r=>r[i])))
+let marketOpen=false
+function rangeView(index){
+ return '<small>Aktueller Kurs im Verhältnis zu Tiefst- und Höchstkurs</small><div class="rangeGrid">'+stockPairs.map(i=>{
+  const price=prices[index][i],percent=100*(price-low[i])/(high[i]-low[i])
+  return `<div><div class="row"><b>${dot(i)}</b><strong>${money(price)}</strong></div>
+  <div class="rangeTrack" aria-hidden="true" style="--c:${stockColors[i]};--pos:${percent}%"></div>
+  <div class="row"><small aria-label="Tiefstkurs ${money(low[i])}">${money(low[i])}</small><small aria-label="Höchstkurs ${money(high[i])}">${money(high[i])}</small></div></div>`
+ }).join('')+'</div>'
+}
+function toggleMarket(button){
+ marketOpen=!marketOpen
+ button.setAttribute('aria-expanded',String(marketOpen))
+ const panel=$('#ranges')
+ panel.hidden=!marketOpen
+ if(marketOpen)panel.innerHTML=rangeView(g.index)
+}
 function startGame(){
 if(!Number.isSafeInteger(target)||target<=1000)return popup('Spielziel prüfen','Bitte gib eine ganze Zahl über 1.000 € ein.')
 if(g&&!confirm('Gespeicherte Partie durch eine neue ersetzen?'))return
-undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||'Spieler '+(i+1),cash:1000,q:N.map(()=>0),pos:physical?null:6+12*startSides[i]})),index:25,round:1,turn:0,log:[],series:[Array(count).fill(1000)],physical,dice,target};g.ps.forEach(p=>p.analysis=newAnalysis(p));render()}
+marketOpen=false;undo=[];g={ps:names.slice(0,count).map((n,i)=>({name:n.trim()||'Spieler '+(i+1),cash:1000,q:N.map(()=>0),pos:physical?null:6+12*startSides[i]})),index:25,round:1,turn:0,log:[],series:[Array(count).fill(1000)],physical,dice,target};g.ps.forEach(p=>p.analysis=newAnalysis(p));render()}
 // The quotation indicator reflects at both endpoints.
 function shift(n){let v=(g.index+n+100)%100;g.index=v>50?100-v:v;g.delta=n}
 function adjust(i){if(g.action||selling||g.roll)return;mark();let old=g.index;g.index=Math.max(0,Math.min(50,+i));g.delta=g.index-old;log('Index manuell auf '+g.index,0,'index');render()}
@@ -177,7 +207,7 @@ let p=player(),blocked=g.action||selling||g.roll
 const trade=!g.physical&&(selling||['buy','debt'].includes(g.action?.type))
 const content=selling?'<h2>Aktien verkaufen</h2><p>Gib in der Tabelle die Stückzahlen ein. Es gelten die aktuellen Kurse.</p><div id="sale"></div>':panel()
 main.innerHTML=`<header>${logo}<b>Runde ${g.round}</b><div class="row">${btn('↶ Zurück','back()','sm',!undo.length)}${btn('Menü','menu()','sm')}</div></header>
-<section class="row market"><h3>Marktindex</h3>${g.delta?'<b class="cash">'+arrow(g.delta)+'</b>':''}<small class="hideSmall">0</small><input type="range" min="0" max="50" value="${g.index}" aria-label="Marktindex" oninput="this.nextElementSibling.value=this.value" onchange="adjust(this.value)" ${blocked?'disabled':''}><output>${g.index}</output><small class="hideSmall">/ 50</small></section>
+<section class="market"><div class="row marketHead wrap"><button type="button" class="plain marketToggle" aria-expanded="${marketOpen}" aria-controls="ranges" onclick="toggleMarket(this)">Marktindex</button>${g.delta?'<b class="cash">'+arrow(g.delta)+'</b>':''}<small class="hideSmall">0</small><input type="range" min="0" max="50" value="${g.index}" aria-label="Marktindex" oninput="this.nextElementSibling.value=this.value;if(marketOpen)document.getElementById('ranges').innerHTML=rangeView(+this.value)" onchange="adjust(this.value)" ${blocked?'disabled':''}><output>${g.index}</output><small class="hideSmall">/ 50</small></div><div id="ranges" ${marketOpen?'':'hidden'}>${marketOpen?rangeView(g.index):''}</div></section>
 <div class="cols"><div class="stack"><div class="row hero">${wave}<div><h3>${avatar(p.name,g.turn)} ${esc(p.name)} · am Zug</h3><small>Gesamtvermögen</small><strong>${money(total(p))}</strong></div><div class="split"><small>Konto</small><b>${money(p.cash)}</b><small>Depot</small><b>${money(value(p))}</b></div></div>
 ${trade&&!selling?'<section class="stack">'+content+'</section>':''}
 <section><div class="row"><h2>Alle Aktien</h2>${selling?btn('Abbrechen','selling=false;render()'):btn('Aktien verkaufen','sellMode()','mint sm',g.lock||!sum(p.q))}</div>
@@ -228,9 +258,12 @@ function liquidate(i){land(board.findIndex(([s,d,j])=>s==='S'&&j===i))}
 function meeting(x){lock();popup('Aktionärsversammlung','<h3>Um welche Aktie handelt es sich?</h3>'+(x?'<p>Multiplikator '+x+'×</p>':'')+(sum(player().q)?stocks('selectMeeting.bind(null,'+x+')',true):'<p>Du besitzt noch keine Aktien.</p>')+btn('Ohne Änderung weiter','skipMeeting()','plain'))}
 function skipMeeting(){mark();done('Keine Änderung');render()}
 function selectMeeting(x,i){if(!x)return popup(dot(i)+' · Multiplikator','<div class="even">'+[1,2,3].map(n=>btn(n+'×','selectMeeting('+n+','+i+')')).join('')+'</div>')
-let q=player().q[i];popup('Aktionärsversammlung',row(dot(i),q+' × '+x+' = '+q*x+' Stück')+btn('Bestätigen','multiply('+i+','+x+')','green'))}
+let q=player().q[i];popup('Aktionärsversammlung',row(dot(i),q+' + '+q*x+' = '+q*(1+x)+' Stück')+'<small>'+x+'× · '+q*x+' zusätzliche '+(q*x===1?'Aktie':'Aktien')+'</small>'+btn('Bestätigen','multiply('+i+','+x+')','green'))}
 function multiply(i,x){mark();applyMeeting(i,x);render()}
-function applyMeeting(i,x){let p=player(),before=p.q[i];p.q[i]*=x;done(N[i]+' · '+x+'× · '+before+' → '+p.q[i]+' Aktien',(x-1)*before*rates()[i]);g.action.company=i}
+function applyMeeting(i,x){const p=player(),before=p.q[i],bonus=before*x
+ p.q[i]+=bonus
+ done(N[i]+' · '+x+'× · '+before+' + '+bonus+' = '+p.q[i]+' Aktien',bonus*rates()[i])
+ g.action.company=i}
 function done(text,score=0){g.action={type:'done',text};log(text,score)}
 function land(k){lock();mark();resolve(k);render()}
 function resolve(k){
@@ -411,26 +444,25 @@ function mapView(){
 }
 function menu(){popup('Partie',row('Spielziel',money(g.target))+btn('Spielprotokoll','records()')+btn('Vermögensverlauf','popup(\'Verlauf\',chart())')+btn('Spielregeln','rules()')+btn('Partie beenden & auswerten','finish()')+btn('Zur Startseite','setup()','plain'))}
 function records(){
- const selected=new Set()
- let market=false
+ const selected=new Set(g.ps.map((_,i)=>i))
+ let market=true
  const label=i=>esc(g.ps[i].name)+(g.ps.some((p,j)=>j!==i&&p.name===g.ps[i].name)?' · '+(i+1):'')
  const toggle=(id,title)=>'<button type="button" data-filter="'+id+'" aria-pressed="false" aria-controls="logEntries">'+title+'</button>'
  popup('Spielprotokoll','<div class="logFilters" role="group" aria-label="Protokoll filtern">'+
-  toggle('all','Alle')+toggle('index','Marktindex')+
+  toggle('index','Marktindex')+
   g.ps.map((p,i)=>toggle(i,'<i style="--c:'+tints[i]+'"></i>'+label(i))).join('')+
   '</div><div class="scroll" id="logEntries" role="region" aria-label="Ereignisse" tabindex="0"></div>')
  const buttons=document.querySelectorAll('.logFilters button')
  function update(){
   for(const button of buttons){
    const id=button.dataset.filter
-   button.setAttribute('aria-pressed',String(id==='all'?!market&&!selected.size:id==='index'?market:selected.has(+id)))
+   button.setAttribute('aria-pressed',String(id==='index'?market:selected.has(+id)))
   }
   const entries=$('#logEntries')
   entries.innerHTML=g.log.slice().reverse().filter(l=>{
    // Earlier saves have only the event text and the player's name.
    const index=l.kind?l.kind==='index':/^Index (UP |DOWN |manuell auf )/.test(l.text)
-   if((market||selected.size)&&market!==index)return false
-   if(!selected.size)return true
+   if(index)return market
    return l.playerId==null?g.ps.some((p,i)=>selected.has(i)&&p.name===l.name):selected.has(l.playerId)
   }).map(l=>'<p><b>R'+l.r+' · '+(l.playerId==null?esc(l.name):label(l.playerId))+'</b><br>'+eventText(l.text)+'</p>').join('')||
    '<small>'+(g.log.length?'Keine Ereignisse für diese Auswahl.':'Noch keine Ereignisse.')+'</small>'
@@ -438,8 +470,7 @@ function records(){
  }
  for(const button of buttons)button.onclick=()=>{
   const id=button.dataset.filter
-  if(id==='all'){market=false;selected.clear()}
-  else if(id==='index')market=!market
+  if(id==='index')market=!market
   else if(!selected.delete(+id))selected.add(+id)
   update()
  }
