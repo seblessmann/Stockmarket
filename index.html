@@ -132,7 +132,7 @@ if(!g.physical)return  (g.dice?roll:'<h3>Augensumme</h3><div style="display:grid
 return '<div class="row wrap"><h2>Wo bist du gelandet?</h2>'+roll+'</div><h3>Aktien</h3>'+stocks('chooseStock')+'<h3>Sonderfelder</h3>'+btn('⚐　Startfeld　 <small>Keine Aktion</small>','land(6)','tile')+
 '<div class="row"><b>Broker Fee <small>10 € je Aktie</small></b><div class="row">'+btn('UP 20','land(0)')+btn('DOWN 20','land(12)')+'</div></div>'+btn('Sell all　 <small>Aktie wählen</small>','chooseSell()','tile')+
 '<div class="stack mint" style="border-radius:12px;padding:10px">'+btn('Aktionärsversammlung ›','meeting(0)','plain')+'<div class="even">'+[1,2,3].map(x=>btn(x+'×','meeting('+x+')')).join('')+'</div></div>'}
-function chooseStock(i){lock();popup(dot(i),'<p>Welche Bewegung steht auf dem Feld?</p><div class="grid">'+board.map(([s,d],k)=>s===i?btn(arrow(d)+'<small>'+sides[Math.floor(k/12)]+(entrance(k)?'<br>Aktionärsversammlung':'')+'</small>','land('+k+')','choice'):'').join('')+'</div>')}
+function chooseStock(i){lock();popup(dot(i),'<p>Welche Bewegung steht auf dem Feld?</p><div class="grid">'+board.map(([s,d],k)=>s===i?btn(arrow(d)+(entrance(k)?'<small>Aktionärsversammlung</small>':''),'land('+k+')','choice'):'').join('')+'</div>')}
 function chooseSell(){lock();popup('Sell all','<p>Welche Aktie steht auf dem Feld?</p><div class="grid">'+N.map((n,i)=>{let [,d]=board.find(([s,_,j])=>s==='S'&&j===i);return btn(dot(i)+'<small>'+arrow(d)+' · '+money(low[i])+' je Aktie</small>','liquidate('+i+')','choice')}).join('')+'</div>')}
 function liquidate(i){land(board.findIndex(([s,d,j])=>s==='S'&&j===i))}
 function meeting(x){lock();popup('Aktionärsversammlung','<h3>Um welche Aktie handelt es sich?</h3>'+(x?'<p>Multiplikator '+x+'×</p>':'')+(sum(player().q)?stocks('selectMeeting.bind(null,'+x+')',true):'<p>Du besitzt noch keine Aktien.</p>')+btn('Ohne Änderung weiter','skipMeeting()','plain'))}
@@ -271,7 +271,7 @@ function routeList(){
 }
 const abbreviations=['ALCO','AM','CASE','GM','INT','MAY','WP','WOOL']
 function position(p){if(p.pos==null)return 'Start wählen';if(p.path)return N[p.path.stock]+' · '+paths[p.path.side][p.path.j]+'×'
-let [s,d,i]=board[p.pos];return sides[Math.floor(p.pos/12)]+' · '+(s==='A'?'Start':(s==='B'?'Broker Fee':s==='S'?'Sell all '+N[i]:N[s])+' '+arrow(d))}
+let [s,d,i]=board[p.pos];return (s==='A'?'Start':(s==='B'?'Broker Fee':s==='S'?'Sell all '+N[i]:N[s])+' '+arrow(d))}
 function pawn(i){
   return '<span class="pawn" style="--token:'+tints[i]+'" title="'+esc(g.ps[i].name)+'">'+(i+1)+'</span>'
 }
