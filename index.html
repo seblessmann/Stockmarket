@@ -161,6 +161,12 @@ dialog:has(.portfolio){width:min(96vw,1070px);padding:18px}
 .changes span{white-space:nowrap;padding-right:.6em;border-right:1px solid var(--line)}
 .specials button{color:var(--g);background:#faf7ef;min-height:52px;padding:8px;overflow-wrap:anywhere}
 @media(min-width:761px) and (max-width:1150px){.hero .split{padding-left:3%;width:46%}.sales td,.sales th{padding:5px 3px}.sales td:first-child button{font-size:.96em}.sales .counter{width:116px}.sales .counter button{width:35px}}
+
+.startBanner{display:grid;grid-template-columns:20% 1fr;align-items:center;min-height:clamp(104px,10.35vw,145px)}
+.startActions{display:grid;justify-items:start;gap:12px}
+.editionName{text-align:center;font-size:clamp(28px,4.15vw,57px);font-weight:750;line-height:1.1;color:white}
+@media(max-width:950px){.startBanner{grid-template-columns:auto 1fr;column-gap:12px}}
+@media(max-width:570px){.startBanner{grid-template-columns:1fr;row-gap:14px}.editionName{grid-row:1;font-size:clamp(23px,7vw,34px)}}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -320,7 +326,7 @@ function rules(){popup(L("Spielregeln","Game rules"),L(["Alle beginnen mit 1.000
 function setup(){
 if(document.documentElement)document.documentElement.lang=en?"en-US":"de";dlg.close();selling=false
 main.innerHTML=`<header>${logo}${btn(L("Spielregeln","Game rules"),'rules()','plain')}</header><div class="stack">
-<div class="hero">${wave}<h2 class="big">${L("Neue Partie","New game")}</h2><p>${L("Gemeinsam an einem iPad","Carl Rohlfs Edition")}</p>${g?btn(g.end?L("Auswertung öffnen","View results"):L("Partie fortsetzen","Resume game"),'render()','mint'):''}</div>
+<div class="hero startBanner">${wave}<div class="startActions"><h2 class="big">${L("Neue Partie","New game")}</h2>${g?btn(g.end?L("Auswertung öffnen","View results"):L("Partie fortsetzen","Resume game"),'render()','mint'):''}</div>${en?'<div class="editionName">Carl Rohlfs Edition</div>':''}</div>
 <div class="cols"><section class="stack"><h2>${L("Spieleranzahl","Number of players")}</h2><div class="even">${[2,3,4,5,6,7,8].map(n=>btn(n,'count='+n+';setup()',count===n?'green':'')).join('')}</div>
 <h2>${L("Zugfolge","Turn order")}</h2><small>${physical?'':L('Startfeld pro Person wählen. ','Choose a starting space per player. ')}${L("Namen eingeben und Reihenfolge mit den Pfeilen oder durch Ziehen ändern.","Enter names and use the arrows or drag players to change the turn order.")}</small>
 ${names.slice(0,count).map((n,i)=>`<div class="row" data-order="${i}"><b>${i+1}</b>${avatar(n||String(i+1),i)}<input maxlength="18" aria-label="Name ${i+1}" placeholder="${L("Spieler ","Player ")}${i+1}" value="${esc(n)}" oninput="names[${i}]=this.value">${btn('↑','reorder('+i+','+(i-1)+')','',!i)}${btn('↓','reorder('+i+','+(i+1)+')','',i===count-1)}${physical?'':'<select aria-label="'+L("Startfeld ","Starting space ")+''+(i+1)+'" onchange="startSides['+i+']=+this.value">'+sides.map((s,j)=>'<option value="'+j+'" '+(startSides[i]===j?'selected':'')+'>'+(en?['Top','Right','Bottom','Left'][j]:s)+'</option>').join('')+'</select>'}<b class="hand" onpointerdown="drag=${i}">⠿</b></div>`).join('')}</section>
