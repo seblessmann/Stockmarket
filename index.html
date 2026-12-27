@@ -278,7 +278,6 @@ const backdrop=e=>{
 
 
 
-function manualRoll(){popup(L("Augensumme","Dice total"),'<div class="grid">'+Array.from({length:11},(_,i)=>btn(i+2,"roll("+(i+2)+")")).join("")+"</div>")}
 const prices=[[230, 110, 75, 42, 18, 15, 10, 30], [226, 108, 74, 42, 18, 16, 12, 34], [222, 106, 73, 41, 19, 17, 14, 38], [218, 104, 72, 41, 19, 18, 16, 42], [214, 102, 71, 40, 20, 19, 18, 46], [210, 100, 70, 40, 20, 20, 20, 50], [206, 98, 69, 39, 21, 21, 22, 54], [202, 96, 68, 39, 21, 22, 24, 58], [198, 94, 67, 38, 22, 23, 26, 62], [194, 92, 66, 38, 22, 24, 28, 66], [190, 90, 65, 37, 23, 25, 30, 70], [186, 88, 64, 37, 23, 26, 32, 74], [182, 86, 63, 36, 24, 27, 34, 78], [178, 84, 62, 36, 24, 28, 36, 82], [174, 82, 61, 35, 25, 29, 38, 86], [170, 80, 60, 35, 25, 30, 40, 90], [166, 78, 59, 34, 26, 31, 42, 94], [162, 76, 58, 34, 26, 32, 44, 98], [158, 74, 57, 33, 27, 33, 46, 102], [154, 72, 56, 33, 27, 34, 48, 106], [150, 70, 55, 32, 28, 35, 50, 110], [146, 68, 53, 32, 28, 37, 52, 114], [142, 66, 51, 31, 29, 39, 54, 118], [138, 64, 49, 31, 29, 41, 56, 122], [134, 62, 47, 30, 30, 43, 58, 126], [130, 60, 45, 30, 30, 45, 60, 130], [126, 58, 43, 30, 30, 47, 62, 134], [122, 56, 41, 29, 31, 49, 64, 138], [118, 54, 39, 29, 31, 51, 66, 142], [114, 52, 37, 28, 32, 53, 68, 146], [110, 50, 35, 28, 32, 55, 70, 150], [106, 48, 34, 27, 33, 56, 72, 154], [102, 46, 33, 27, 33, 57, 74, 158], [98, 44, 32, 26, 34, 58, 76, 162], [94, 42, 31, 26, 34, 59, 78, 166], [90, 40, 30, 25, 35, 60, 80, 170], [86, 38, 29, 25, 35, 61, 82, 174], [82, 36, 28, 24, 36, 62, 84, 178], [78, 34, 27, 24, 36, 63, 86, 182], [74, 32, 26, 23, 37, 64, 88, 186], [70, 30, 25, 23, 37, 65, 90, 190], [66, 28, 24, 22, 38, 66, 92, 194], [62, 26, 23, 22, 38, 67, 94, 198], [58, 24, 22, 21, 39, 68, 96, 202], [54, 22, 21, 21, 39, 69, 98, 206], [50, 20, 20, 20, 40, 70, 100, 210], [46, 18, 19, 20, 40, 71, 102, 214], [42, 16, 18, 19, 41, 72, 104, 218], [38, 14, 17, 19, 41, 73, 106, 222], [34, 12, 16, 18, 42, 74, 108, 226], [30, 10, 15, 18, 42, 75, 110, 230]]
 const $=q=>document.querySelector(q), main=$('main'),dlg=$('dialog')
 dlg.onpointerdown=e=>{outside=backdrop(e)}
@@ -730,9 +729,9 @@ if(a.type==='route')return routeList()
 return L("<div class=\"label\">Feldaktion</div><h2>","<div class=\"label\">Space action</div><h2>")+(a.company==null?'':chip(a.company))+eventText(a.text)+'</h2>'+btn(a.meeting?meetingLabel():L("Zug beenden →","End turn →"),'next()','green')
 }
 if(!g.physical&&p.pos==null)return L("<h2>Wo startest du?</h2>","<h2>Where will you start?</h2>")+starts(false)
-let roll=g.dice?diceButton():g.roll?L("<b class=\"cash\">Wurf · ","<b class=\"cash\">Roll · ")+g.roll.join(' + ')+' = '+sum(g.roll)+'</b>':g.physical?btn(L('Augensumme','Dice total'),'manualRoll()','mint',g.lock):''
+const roll=g.dice?diceButton():''
 if(!g.physical)return  (g.dice?roll:L("<h3>Augensumme</h3><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:5px\">","<h3>Dice total</h3><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:5px\">")+Array.from({length:11},(_,i)=>btn(i+2,'roll('+(i+2)+')')).join('')+'</div>')
-return L("<div class=\"row wrap\"><h2>Wo bist du gelandet?</h2>","<div class=\"row wrap\"><h2>Where did you land?</h2>")+(g.dice?'':roll)+L("</div><h3>Aktien</h3>","</div><h3>Stocks</h3>")+stocks('chooseStock')+L("<h3>Sonderfelder</h3>","<h3>Special spaces</h3>")+'<div class="grid specials">'+btn(L('Startfeld','Starting space'),'land(6)')+btn('Broker Fee','chooseFee()')+'</div>'+(g.dice?roll:'')}
+return L("<div class=\"row wrap\"><h2>Wo bist du gelandet?</h2>","<div class=\"row wrap\"><h2>Where did you land?</h2>")+L("</div><h3>Aktien</h3>","</div><h3>Stocks</h3>")+stocks('chooseStock')+L("<h3>Sonderfelder</h3>","<h3>Special spaces</h3>")+'<div class="grid specials">'+btn(L('Startfeld','Starting space'),'land(6)')+btn('Broker Fee','chooseFee()')+'</div>'+roll}
 
 function chooseFee(){
  lock()
