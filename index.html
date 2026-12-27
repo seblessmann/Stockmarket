@@ -206,6 +206,12 @@ dialog:has(.portfolio){width:min(96vw,1070px);padding:18px}
 dialog:has(.movements){width:min(94vw,540px)}
 @media(max-width:760px){.timeGrid,.turnOrder{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.gameBrand{flex-basis:100%;justify-content:space-between}.turnOrder .identity{flex-direction:column}}
+
+button.diceTray{position:relative;display:grid;justify-items:center;align-content:center;width:100%;padding:0 0 10px;border:0;border-radius:15px;background:linear-gradient(115deg,#003925,#07673e);color:white;cursor:pointer}
+.diceTray[aria-disabled=true]{cursor:default}
+.diceView{display:block;width:min(220px,100%);height:104px}
+.diceTray span{height:23px;line-height:23px;font-size:18px;font-weight:700}
+.diceLock{position:absolute;top:15px;right:16px;width:23px;height:23px;color:#ffe292;opacity:0}
 </style>
 <body><div id="notice"></div><main></main><dialog></dialog>
 <script>
@@ -456,7 +462,7 @@ function resetAnalysis(p){
 }
 const coefficientText=x=>x==null?'–':x.toLocaleString(en?'en-US':'de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})
 function mark(){collectTime();undo.push(JSON.stringify(g));if(undo.length>15)undo.shift()}
-function back(){if(undo.length){stopTime();g=JSON.parse(undo.pop());resetSummary();reviewRound=null;selling=false;render()}}
+function back(){if(canUndo()){stopTime();g=JSON.parse(undo.pop());resetSummary();reviewRound=null;selling=false;render()}}
 function balances(){return [player().cash,value(player())]}
 function log(text,score=0,kind='player',before=null,sincePurchase=false){
  const entry={r:g.round,name:player().name,playerId:g.turn,kind,text,score}
@@ -565,6 +571,7 @@ function brokerWarning(p){
  return `<span class="feeAlert" role="status" aria-label="Broker Fee: ${text}" title="Broker Fee: ${text}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M10 3 Q12 0 14 3 L23 19 Q24 22 21 22 H3 Q0 22 1 19 Z"/><path d="M12 8v6" stroke="#fff1c1" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18" r="1.3" fill="#fff1c1"/></svg>${text}</span>`
 }
 function render(){
+if(g.pendingRoll)return roll()
 playing=!g.end
 if(playing&&!g.times){g.times=g.ps.map(()=>0);g.partialTime=true}
 if(playing)runTime();else stopTime()
@@ -572,7 +579,7 @@ dlg.close();ensureAnalysis();save();if(g.end)return summary();if(selling)return 
 let p=player(),blocked=g.action||selling||g.roll
 const trade=!g.physical&&['buy','debt'].includes(g.action?.type)
 const content=panel()
-main.innerHTML=`<header>${liveHeader()}<b>${L("Runde ","Round ")}${g.round}</b><div class="row">${btn(L("↶ Zurück","↶ Undo"),'back()','sm',!undo.length)}${btn(L("Menü","Menu"),'menu()','sm')}</div></header>
+main.innerHTML=`<header>${liveHeader()}<b>${L("Runde ","Round ")}${g.round}</b><div class="row">${btn(L("↶ Zurück","↶ Undo"),'back()','sm',!canUndo())}${btn(L("Menü","Menu"),'menu()','sm')}</div></header>
 <section class="market"><div class="row marketHead wrap"><button type="button" class="plain marketToggle" aria-expanded="${marketOpen}" aria-controls="ranges" onclick="toggleMarket(this)">${L("Marktindex","Market index")}</button>${g.delta?'<b class="cash">'+arrow(g.delta)+'</b>':''}<small class="hideSmall">0</small><input type="range" min="0" max="50" value="${g.index}" aria-label="${L("Marktindex","Market index")}" oninput="this.nextElementSibling.value=this.value;if(marketOpen)document.getElementById('ranges').innerHTML=rangeView(+this.value)" onchange="adjust(this.value)" ${blocked?'disabled':''}><output>${g.index}</output><small class="hideSmall">/ 50</small></div><div id="ranges" ${marketOpen?'':'hidden'}>${marketOpen?rangeView(g.index):''}</div></section>
 <div class="cols"><div class="stack"><div class="turnFrame"><div class="row hero turnCard">${wave}<div><h3>${avatar(p.name,g.turn)} ${esc(p.name)}${L(" · am Zug"," · to play")}</h3><small>${L("Gesamtvermögen","Net worth")}</small><strong>${money(total(p))}</strong></div><div class="split"><small>${L("Konto","Cash")}</small><div class="accountLine"><b>${money(p.cash)}</b>${brokerWarning(p)}</div><small>${L("Depot","Portfolio")}</small><b>${money(value(p))}</b></div></div></div>
 ${trade?'<section class="stack">'+content+'</section>':''}
@@ -723,9 +730,9 @@ if(a.type==='route')return routeList()
 return L("<div class=\"label\">Feldaktion</div><h2>","<div class=\"label\">Space action</div><h2>")+(a.company==null?'':chip(a.company))+eventText(a.text)+'</h2>'+btn(a.meeting?meetingLabel():L("Zug beenden →","End turn →"),'next()','green')
 }
 if(!g.physical&&p.pos==null)return L("<h2>Wo startest du?</h2>","<h2>Where will you start?</h2>")+starts(false)
-let roll=g.roll?L("<b class=\"cash\">Wurf · ","<b class=\"cash\">Roll · ")+g.roll.join(' + ')+' = '+sum(g.roll)+'</b>':g.dice?btn(L('⚄ Würfeln','⚄ Roll dice'),'roll()','mint',g.lock):g.physical?btn(L('Augensumme','Dice total'),'manualRoll()','mint',g.lock):''
+let roll=g.dice?diceButton():g.roll?L("<b class=\"cash\">Wurf · ","<b class=\"cash\">Roll · ")+g.roll.join(' + ')+' = '+sum(g.roll)+'</b>':g.physical?btn(L('Augensumme','Dice total'),'manualRoll()','mint',g.lock):''
 if(!g.physical)return  (g.dice?roll:L("<h3>Augensumme</h3><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:5px\">","<h3>Dice total</h3><div style=\"display:grid;grid-template-columns:repeat(6,1fr);gap:5px\">")+Array.from({length:11},(_,i)=>btn(i+2,'roll('+(i+2)+')')).join('')+'</div>')
-return L("<div class=\"row wrap\"><h2>Wo bist du gelandet?</h2>","<div class=\"row wrap\"><h2>Where did you land?</h2>")+roll+L("</div><h3>Aktien</h3>","</div><h3>Stocks</h3>")+stocks('chooseStock')+L("<h3>Sonderfelder</h3>","<h3>Special spaces</h3>")+'<div class="grid specials">'+btn(L('Startfeld','Starting space'),'land(6)')+btn('Broker Fee','chooseFee()')+'</div>'}
+return L("<div class=\"row wrap\"><h2>Wo bist du gelandet?</h2>","<div class=\"row wrap\"><h2>Where did you land?</h2>")+(g.dice?'':roll)+L("</div><h3>Aktien</h3>","</div><h3>Stocks</h3>")+stocks('chooseStock')+L("<h3>Sonderfelder</h3>","<h3>Special spaces</h3>")+'<div class="grid specials">'+btn(L('Startfeld','Starting space'),'land(6)')+btn('Broker Fee','chooseFee()')+'</div>'+(g.dice?roll:'')}
 
 function chooseFee(){
  lock()
@@ -855,9 +862,102 @@ if(!g.end)flipCard(previous)}
 function starts(reset){return '<div class="grid">'+sides.map((s,i)=>btn(en?['Top','Right','Bottom','Left'][i]:s,'startPos('+(6+12*i)+','+reset+')')).join('')+'</div>'}
 function startPos(k,reset){mark();let p=player();p.pos=k;p.path=null
 if(reset){const prior=balances();resetAnalysis(p);p.q.fill(0);p.cash=1000;done('Neustart · '+sides[Math.floor(k/12)]+' · 1.000 €',1000,prior)}render()}
+const diceArt=(()=>{
+const box=(x,y,w,h,r,c,s='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}" stroke="${s}"/>`
+const defs=`<defs><radialGradient id="shadow"><stop stop-color="#001d11" stop-opacity=".55"/><stop offset="1" stop-color="#001d11" stop-opacity="0"/></radialGradient><linearGradient id="gloss" x2=".4" y2="1"><stop stop-color="white" stop-opacity=".48"/><stop offset="1" stop-color="#8f9b88" stop-opacity=".12"/></linearGradient></defs>`
+function die(x,y,z,rx,ry,rz){
+ const {sin:S,cos:C}=Math
+ function rot([a,b,c]){
+ ;[b,c]=[b*C(rx)-c*S(rx),c*C(rx)+b*S(rx)]
+ ;[a,c]=[a*C(ry)+c*S(ry),c*C(ry)-a*S(ry)]
+ ;[b,c]=[b*C(.31)-c*S(.31),c*C(.31)+b*S(.31)];[a,c]=[a*C(-.29)+c*S(-.29),c*C(-.29)-a*S(-.29)];return [a*C(rz)-b*S(rz),a*S(rz)+b*C(rz),c]
+ }
+ const X=rot([1,0,0]),Y=rot([0,1,0]),Z=rot([0,0,1]),neg=v=>v.map(t=>-t)
+ let s=`<ellipse cx="${x+2}" cy="${y+26}" rx="39" ry="11" fill="url(#shadow)" opacity="${1-z/58}"/><g transform="translate(${x} ${y-z}) scale(${1+z*.002})">`
+ let faces='',edges=''
+ for(let [n,u,v,d] of [[Z,X,Y,1],[neg(Z),neg(X),Y,6],[X,neg(Z),Y,3],[neg(X),Z,Y,4],[Y,X,neg(Z),2],[neg(Y),X,Z,5]]){
+ if(n[2]<.00001)continue
+ let t= Math.round(193+53*n[2]-22*n[0]-34*n[1])
+ let color='rgb('+t+','+(t+2)+','+(t-4)+')'
+ const g=`<g transform="matrix(${u[0]} ${u[1]} ${v[0]} ${v[1]} ${21*n[0]} ${21*n[1]})">`
+ edges+=g+box(-19,-19,38,38,2,color,color).replace('/>',' stroke-width="4" />')+'</g>'
+ faces+=g+box(-21,-21,42,42,5,color)+box(-21,-21,42,42,5,'url(#gloss)')
+ let dots=d%2?[[0,0]]:[]
+ if(d>=2)dots.push([-11,-11],[11,11])
+ if(d>=4)dots.push([11,-11],[-11,11])
+ if(d==6)dots.push([-11,0],[11,0])
+ for(let [a,b] of dots) faces+=`<circle cx="${a}" cy="${b+.6}" r="4.1" fill="#ffffff"/><circle cx="${a}" cy="${b}" r="3.95" fill="#14291f"/>`
+ faces+='</g>'
+ }
+ return s+edges+faces+'</g>'
+}
+const angles=[[0,0],[1,0],[0,-1],[0,1],[-1,0],[2,0]]
+function tray(m,p,to,from=[3,5]){
+ let s=defs
+ for(let i=0;i<2;i++){
+ let dir=i?1:-1,t=Math.min(1,p/(i?1:.92)),r=1-t,e=1-r**1.65,pi=Math.PI
+ let x=110+dir*39,y=64,z=0,a=0,b=0,c=0
+ if(m===0){a=2;b=dir;c=.25*Math.sin(pi*t)}
+ if(m===1){z=38*Math.abs(Math.sin(t*pi*2))*r**1.25;x+=dir*17*Math.sin(pi*t);a=-2;b=dir*2;c=dir*.6*Math.sin(pi*t)}
+ let [u,v]=angles[from[i]-1],[j,k]=angles[to[i]-1]
+ // Rotate into the target orientation, then apply a fixed camera tilt.
+ let ax=(u+(j-u+4*a)*e)*pi/2,ay=(v+(k-v+4*b)*e)*pi/2
+ s+=die(x,y,z,ax,ay,c+dir*.09)
+ }
+ return s
+}
+return tray
+})()
+function diceButton(){
+ const pair=g.roll, label=pair?pair.join(' + ')+' = '+sum(pair):L('Würfeln','Roll dice')
+ return `<button type="button" class="diceTray" onclick="throwDice(this)" aria-disabled="${!!(pair||g.lock)}">
+ <svg class="diceView" aria-hidden="true" viewBox="0 0 220 104">${diceArt(0,1,pair||[3,5])}</svg>
+ <span aria-live="polite">${label}</span>
+ <svg class="diceLock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v4"/></svg></button>`
+}
+function throwDice(button){
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ if(g.pendingRoll||g.roll||g.lock){
+  const icon=button.querySelector('.diceLock')
+  icon.getAnimations().forEach(a=>a.cancel())
+  icon.animate({opacity:[0,1,1,1,0],transform:(reduced?[0]:[0,-3,3,-2,0]).map(x=>'translateX('+x+'px)')},650)
+  return
+ }
+ if(g.action||selling||!g.dice)return
+ // Persist the pair before the first frame so reloading cannot reroll.
+ const pair=g.pendingRoll=[1,2].map(()=>1+Math.floor(Math.random()*6))
+ save()
+ const mode=Math.random()<.5?0:1, duration=mode?1950:1250
+ const view=button.querySelector('.diceView'), start=performance.now()
+ button.setAttribute('aria-disabled','true')
+ button.querySelector('span').textContent=''
+ const controls=main.querySelectorAll('button:not(.diceTray),input,select')
+ controls.forEach(el=>el.inert=true)
+ function frame(now){
+  if(g.pendingRoll!==pair)return
+  const p=reduced?1:Math.min(1,Math.max(0,(now-start)/duration))
+  view.innerHTML=diceArt(mode,p,pair)
+  if(p<1)return requestAnimationFrame(frame)
+  controls.forEach(el=>el.inert=false)
+  roll()
+  if(g.physical)$('#panel .diceTray')?.focus({preventScroll:true})
+ }
+ requestAnimationFrame(frame)
+}
+function canUndo(){
+ if(!undo.length||g.pendingRoll)return false
+ if(!g.dice||g.roll?.length!==2)return true
+ // Field decisions can be undone up to the committed throw.
+ const prev=JSON.parse(undo[undo.length-1])
+ return prev.turn===g.turn&&prev.round===g.round&&!!prev.roll
+}
+
 function roll(n){
 if(g.roll||selling||g.action||g.lock)return
-lock();mark();g.roll=n?[n]:[1,2].map(()=>1+Math.floor(Math.random()*6))
+const pending=g.pendingRoll
+delete g.pendingRoll
+if(n){lock();mark()}else g.lock=true
+g.roll=n?[n]:pending||[1,2].map(()=>1+Math.floor(Math.random()*6))
 g.steps=sum(g.roll);log('Wurf · '+g.steps)
 if(!g.physical)planMove()
 render()}
@@ -1114,6 +1214,6 @@ logarithmic??=g.target>=100000
 const sales=salesEvents(),events=keyMoments(),chosen=events.includes(highlight)?events.indexOf(highlight):Math.max(0,events.findIndex(l=>l.moment))
 const scales='<div class="even">'+btn('Linear','logarithmic=false;summary()',logarithmic?'':'green')+btn(L('Logarithmisch','Logarithmic'),'logarithmic=true;summary()',logarithmic?'green':'')+'</div>'
 const filters='<div class="even">'+btn('Top 5','switchMoments(false)',showSales?'':'green')+btn('Sell all ('+sales.length+')','switchMoments(true)',showSales?'green':'',!sales.length)+'</div>'
-main.innerHTML=`<header>${logo}${btn(L("↶ Zurück","↶ Undo"),'back()','',!undo.length)}${btn(L("Startseite","Home"),'setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)}${L(" gewinnt · Runde "," wins · Round ")}${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>${L("Endstand","Final standings")}</h2>${rank.map((p,i)=>row((i+1)+'. '+playerDot(g.ps.indexOf(p))+esc(p.name),money(total(p)))).join('')}<h3>${L("Vermögensverlauf","Net worth over time")}</h3>${scales}${events.length?'<div id="momentPlot">'+momentPlot(events,chosen)+'</div><div class="momentInfo" id="momentInfo" aria-live="polite">'+momentInfo(events[chosen])+'</div>':momentPlot([],0)}</section><section class="stack"><h2>${L("Schlüsselmomente","Key moments")}</h2>${filters}<div class="momentList">${events.map((l,i)=>`<button class="momentChoice" aria-pressed="${i===chosen}" onclick="selectMoment(${i},false)"><span class="momentNumber">${i+1}</span><span>${L("<b>Runde ","<b>Round ")}${l.r} · ${esc(l.name)}</b>${eventText(l.text)}</span></button>`).join('')||L("Keine größeren Ereignisse.","No major events.")}</div>${btn(L("Spielprotokoll","Game log"),'records()')}</section></div>${timeSummary()}${diversitySummary(rank)}</div>`}
+main.innerHTML=`<header>${logo}${btn(L("↶ Zurück","↶ Undo"),'back()','',!canUndo())}${btn(L("Startseite","Home"),'setup()','green')}</header><div class="stack"><div class="hero">${wave}<h2>${esc(winner.name)}${L(" gewinnt · Runde "," wins · Round ")}${g.round}</h2><strong>${money(total(winner))}</strong></div><div class="cols"><section class="stack"><h2>${L("Endstand","Final standings")}</h2>${rank.map((p,i)=>row((i+1)+'. '+playerDot(g.ps.indexOf(p))+esc(p.name),money(total(p)))).join('')}<h3>${L("Vermögensverlauf","Net worth over time")}</h3>${scales}${events.length?'<div id="momentPlot">'+momentPlot(events,chosen)+'</div><div class="momentInfo" id="momentInfo" aria-live="polite">'+momentInfo(events[chosen])+'</div>':momentPlot([],0)}</section><section class="stack"><h2>${L("Schlüsselmomente","Key moments")}</h2>${filters}<div class="momentList">${events.map((l,i)=>`<button class="momentChoice" aria-pressed="${i===chosen}" onclick="selectMoment(${i},false)"><span class="momentNumber">${i+1}</span><span>${L("<b>Runde ","<b>Round ")}${l.r} · ${esc(l.name)}</b>${eventText(l.text)}</span></button>`).join('')||L("Keine größeren Ereignisse.","No major events.")}</div>${btn(L("Spielprotokoll","Game log"),'records()')}</section></div>${timeSummary()}${diversitySummary(rank)}</div>`}
 setup()
 </script></body></html>
