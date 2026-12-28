@@ -645,12 +645,21 @@ function bump(i,d){
 // Taking the highest prices first minimizes the number of shares sold.
 function coverFee(p,r){
  let gap=10*sum(p.q)-p.cash
- const plan=N.map(()=>0)
- for(const i of N.map((_,i)=>i).sort((a,b)=>r[b]-r[a])){
-  if(gap<=0)break
-  const unit=r[i]+10
-  plan[i]=Math.min(Math.max(0,p.q[i]-1),Math.ceil(gap/unit))
-  gap-=plan[i]*unit
+ const plan=N.map(()=>0),remaining=p.q.slice()
+ // Use the same price range for every stock. Re-rank after each share.
+ const priceScore=r.map(price=>35*(price-10)/(230-10))
+ while(gap>0){
+  const largest=Math.max(...remaining)
+  let best=-1,top=-Infinity
+  for(let i=0;i<remaining.length;i++){
+   if(remaining[i]<=1)continue // Keep the last share for manual sale.
+   const score=65*remaining[i]/largest+priceScore[i]
+   if(score>top){best=i;top=score}
+  }
+  if(best<0)break
+  remaining[best]--
+  plan[best]++
+  gap-=r[best]+10
  }
  return plan
 }
